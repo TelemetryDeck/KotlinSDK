@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import com.telemetrydeck.sdk.providers.DefaultParameterProvider
 import com.telemetrydeck.sdk.providers.DefaultPrefixProvider
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert
 import org.junit.Rule
@@ -546,8 +547,8 @@ class TelemetryDeckTests {
         Assert.assertNotNull(signal)
         Assert.assertEquals("TelemetryDeck.Referral.sent", signal?.type)
         Assert.assertEquals(
-            "1",
-            signal?.payload?.get("TelemetryDeck.Referral.receiversCount")?.jsonPrimitive?.content
+            JsonPrimitive(1),
+            signal?.payload?.get("TelemetryDeck.Referral.receiversCount")
         )
     }
 
@@ -565,8 +566,8 @@ class TelemetryDeckTests {
         Assert.assertNotNull(signal)
         Assert.assertEquals("TelemetryDeck.Referral.sent", signal?.type)
         Assert.assertEquals(
-            "5",
-            signal?.payload?.get("TelemetryDeck.Referral.receiversCount")?.jsonPrimitive?.content
+            JsonPrimitive(5),
+            signal?.payload?.get("TelemetryDeck.Referral.receiversCount")
         )
     }
 
@@ -603,8 +604,8 @@ class TelemetryDeckTests {
         Assert.assertNotNull(signal)
         Assert.assertEquals("TelemetryDeck.Referral.userRatingSubmitted", signal?.type)
         Assert.assertEquals(
-            "8",
-            signal?.payload?.get("TelemetryDeck.Referral.ratingValue")?.jsonPrimitive?.content
+            JsonPrimitive(8),
+            signal?.payload?.get("TelemetryDeck.Referral.ratingValue")
         )
     }
 
@@ -622,8 +623,8 @@ class TelemetryDeckTests {
         Assert.assertNotNull(signal)
         Assert.assertEquals("TelemetryDeck.Referral.userRatingSubmitted", signal?.type)
         Assert.assertEquals(
-            "9",
-            signal?.payload?.get("TelemetryDeck.Referral.ratingValue")?.jsonPrimitive?.content
+            JsonPrimitive(9),
+            signal?.payload?.get("TelemetryDeck.Referral.ratingValue")
         )
         Assert.assertEquals(
             "Great app!",

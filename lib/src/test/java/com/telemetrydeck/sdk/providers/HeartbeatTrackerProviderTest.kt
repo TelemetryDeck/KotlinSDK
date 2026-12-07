@@ -49,7 +49,7 @@ class HeartbeatTrackerProviderTest {
     private val sendHook = object : TelemetryDeckProvider {
         override fun register(ctx: Context?, client: TelemetryDeckSignalProcessor) {}
         override fun stop() {}
-        override fun enrich(signalType: String, clientUser: String?, additionalPayload: Map<String, String>): Map<String, String> {
+        override fun enrich(signalType: String, clientUser: String?, additionalPayload: Map<String, Any>): Map<String, Any> {
             if (signalType == Session.Heartbeat.signalName) {
                 val hook = onHeartbeat
                 onHeartbeat = null

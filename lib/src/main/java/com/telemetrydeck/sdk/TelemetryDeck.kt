@@ -82,7 +82,7 @@ class TelemetryDeck(
         navigate(navigationStatus.getLastDestination(), destinationPath, customUserID)
     }
 
-    override fun acquiredUser(channel: String, params: Map<String, String>, customUserID: String?) {
+    override fun acquiredUser(channel: String, params: Map<String, Any>, customUserID: String?) {
         val signalParams = mergeMapsWithOverwrite(params, mapOf(
             Acquisition.Channel.paramName to channel
         ))
@@ -93,7 +93,7 @@ class TelemetryDeck(
         )
     }
 
-    override fun leadStarted(leadId: String, params: Map<String, String>, customUserID: String?) {
+    override fun leadStarted(leadId: String, params: Map<String, Any>, customUserID: String?) {
         val signalParams = mergeMapsWithOverwrite(params, mapOf(
             Acquisition.LeadId.paramName to leadId
         ))
@@ -104,7 +104,7 @@ class TelemetryDeck(
         )
     }
 
-    override fun leadConverted(leadId: String, params: Map<String, String>, customUserID: String?) {
+    override fun leadConverted(leadId: String, params: Map<String, Any>, customUserID: String?) {
         val signalParams = mergeMapsWithOverwrite(params, mapOf(
             Acquisition.LeadId.paramName to leadId
         ))
@@ -116,7 +116,7 @@ class TelemetryDeck(
     }
 
     override fun onboardingCompleted(
-        params: Map<String, String>,
+        params: Map<String, Any>,
         customUserID: String?
     ) {
         processSignal(
@@ -128,7 +128,7 @@ class TelemetryDeck(
 
     override fun coreFeatureUsed(
         featureName: String,
-        params: Map<String, String>,
+        params: Map<String, Any>,
         customUserID: String?
     ) {
         val signalParams = mergeMapsWithOverwrite(
@@ -145,7 +145,7 @@ class TelemetryDeck(
 
     override fun paywallShown(
         reason: String,
-        params: Map<String, String>,
+        params: Map<String, Any>,
         customUserID: String?
     ) {
         val signalParams = mergeMapsWithOverwrite(
@@ -163,11 +163,11 @@ class TelemetryDeck(
     override fun referralSent(
         receiversCount: Int,
         kind: String?,
-        params: Map<String, String>,
+        params: Map<String, Any>,
         customUserID: String?
     ) {
-        val referralParams = mutableMapOf(
-            com.telemetrydeck.sdk.params.Referral.ReceiversCount.paramName to receiversCount.toString()
+        val referralParams = mutableMapOf<String, Any>(
+            com.telemetrydeck.sdk.params.Referral.ReceiversCount.paramName to receiversCount
         )
         if (kind != null) {
             referralParams[com.telemetrydeck.sdk.params.Referral.Kind.paramName] = kind
@@ -183,15 +183,15 @@ class TelemetryDeck(
     override fun userRatingSubmitted(
         rating: Int,
         comment: String?,
-        params: Map<String, String>,
+        params: Map<String, Any>,
         customUserID: String?
     ) {
         if (rating < 0 || rating > 10) {
             logger?.error("userRatingSubmitted: rating must be between 0 and 10, got $rating")
             return
         }
-        val referralParams = mutableMapOf(
-            com.telemetrydeck.sdk.params.Referral.RatingValue.paramName to rating.toString()
+        val referralParams = mutableMapOf<String, Any>(
+            com.telemetrydeck.sdk.params.Referral.RatingValue.paramName to rating
         )
         if (comment != null) {
             referralParams[com.telemetrydeck.sdk.params.Referral.RatingComment.paramName] = comment
@@ -208,7 +208,7 @@ class TelemetryDeck(
         id: String,
         category: ErrorCategory?,
         message: String?,
-        parameters: Map<String, String>,
+        parameters: Map<String, Any>,
         floatValue: Double?,
         customUserID: String?
     ) {
@@ -233,7 +233,7 @@ class TelemetryDeck(
     override suspend fun send(
         signalType: String,
         clientUser: String?,
-        additionalPayload: Map<String, String>,
+        additionalPayload: Map<String, Any>,
         floatValue: Double?
     ): Result<Unit> {
         SignalValidation.validate(signalType, additionalPayload, skipsReservedPrefixValidation = false, logger)
@@ -250,7 +250,7 @@ class TelemetryDeck(
 
     override fun processSignal(
         signalName: String,
-        params: Map<String, String>,
+        params: Map<String, Any>,
         floatValue: Double?,
         customUserID: String?
     ) {
@@ -259,7 +259,7 @@ class TelemetryDeck(
 
     override fun signal(
         signalName: String,
-        params: Map<String, String>,
+        params: Map<String, Any>,
         floatValue: Double?,
         customUserID: String?
     ) {
@@ -270,13 +270,13 @@ class TelemetryDeck(
         newSession(sessionID)
     }
 
-    override fun signal(signalName: String, customUserID: String?, params: Map<String, String>) {
+    override fun signal(signalName: String, customUserID: String?, params: Map<String, Any>) {
         enqueue(signalName, params, null, customUserID, skipsReservedPrefixValidation = false)
     }
 
     private fun enqueue(
         signalName: String,
-        params: Map<String, String>,
+        params: Map<String, Any>,
         floatValue: Double?,
         customUserID: String?,
         skipsReservedPrefixValidation: Boolean
@@ -292,7 +292,7 @@ class TelemetryDeck(
         )
     }
 
-    override fun startDurationSignal(signalName: String, parameters: Map<String, String>, includeBackgroundTime: Boolean) {
+    override fun startDurationSignal(signalName: String, parameters: Map<String, Any>, includeBackgroundTime: Boolean) {
         val trackingProvider = this.providers.find { it is DurationSignalTrackerProvider } as? DurationSignalTrackerProvider
         if (trackingProvider == null) {
             this.logger?.error("startDurationSignal requires the DurationSignalTrackerProvider to be registered")
@@ -301,7 +301,7 @@ class TelemetryDeck(
         trackingProvider.startTracking(signalName, parameters, includeBackgroundTime)
     }
 
-    override fun stopAndSendDurationSignal(signalName: String, parameters: Map<String, String>, floatValue: Double?, customUserID: String?) {
+    override fun stopAndSendDurationSignal(signalName: String, parameters: Map<String, Any>, floatValue: Double?, customUserID: String?) {
         val trackingProvider = this.providers.find { it is DurationSignalTrackerProvider } as? DurationSignalTrackerProvider
         if (trackingProvider == null) {
             this.logger?.error("stopAndSendDurationSignal requires the DurationSignalTrackerProvider to be registered")
@@ -342,7 +342,7 @@ class TelemetryDeck(
         priceAmountMicros: Long,
         currencyCode: String,
         offerID: String?,
-        params: Map<String, String>,
+        params: Map<String, Any>,
         customUserID: String?
     ) {
 
@@ -436,7 +436,7 @@ class TelemetryDeck(
     private fun createSignal(
         signalType: String,
         clientUser: String? = null,
-        additionalPayload: Map<String, String> = emptyMap(),
+        additionalPayload: Map<String, Any> = emptyMap(),
         floatValue: Double?
     ): Signal {
         var enrichedPayload = additionalPayload
@@ -465,7 +465,7 @@ class TelemetryDeck(
         val userValueWithSalt = userValue + (configuration.salt ?: "")
         val hashedUser = hashString(userValueWithSalt)
 
-        val payload = signalTransform.additionalPayload.toJsonPrimitives().toMutableMap()
+        val payload = signalTransform.additionalPayload.toPayload(logger).toMutableMap()
         for (provider in this.providers) {
             val typedProvider = provider as? TelemetryDeckTypedProvider ?: continue
             val typedPayload = runProvider(provider, emptyMap()) {
@@ -497,8 +497,8 @@ class TelemetryDeck(
             .fold("") { str, it -> str + "%02x".format(it) }
     }
 
-    private fun mergeMapsWithOverwrite(map1: Map<String, String>, map2: Map<String, String>): Map<String, String> {
-        val result = mutableMapOf<String, String>()
+    private fun mergeMapsWithOverwrite(map1: Map<String, Any>, map2: Map<String, Any>): Map<String, Any> {
+        val result = mutableMapOf<String, Any>()
         result.putAll(map1)
         result.putAll(map2)
         return result
@@ -606,7 +606,7 @@ class TelemetryDeck(
 
         override fun acquiredUser(
             channel: String,
-            params: Map<String, String>,
+            params: Map<String, Any>,
             customUserID: String?
         ) {
             requireInstance("acquiredUser") { it.acquiredUser(channel, params, customUserID) }
@@ -614,7 +614,7 @@ class TelemetryDeck(
 
         override fun leadStarted(
             leadId: String,
-            params: Map<String, String>,
+            params: Map<String, Any>,
             customUserID: String?
         ) {
             requireInstance("leadStarted") { it.leadStarted(leadId, params, customUserID) }
@@ -622,14 +622,14 @@ class TelemetryDeck(
 
         override fun leadConverted(
             leadId: String,
-            params: Map<String, String>,
+            params: Map<String, Any>,
             customUserID: String?
         ) {
             requireInstance("leadConverted") { it.leadConverted(leadId, params, customUserID) }
         }
 
         override fun onboardingCompleted(
-            params: Map<String, String>,
+            params: Map<String, Any>,
             customUserID: String?
         ) {
             requireInstance("onboardingCompleted") { it.onboardingCompleted(params, customUserID) }
@@ -637,7 +637,7 @@ class TelemetryDeck(
 
         override fun coreFeatureUsed(
             featureName: String,
-            params: Map<String, String>,
+            params: Map<String, Any>,
             customUserID: String?
         ) {
             requireInstance("coreFeatureUsed") { it.coreFeatureUsed(featureName, params, customUserID) }
@@ -645,7 +645,7 @@ class TelemetryDeck(
 
         override fun paywallShown(
             reason: String,
-            params: Map<String, String>,
+            params: Map<String, Any>,
             customUserID: String?
         ) {
             requireInstance("paywallShown") { it.paywallShown(reason, params, customUserID) }
@@ -654,7 +654,7 @@ class TelemetryDeck(
         override fun referralSent(
             receiversCount: Int,
             kind: String?,
-            params: Map<String, String>,
+            params: Map<String, Any>,
             customUserID: String?
         ) {
             requireInstance("referralSent") { it.referralSent(receiversCount, kind, params, customUserID) }
@@ -663,7 +663,7 @@ class TelemetryDeck(
         override fun userRatingSubmitted(
             rating: Int,
             comment: String?,
-            params: Map<String, String>,
+            params: Map<String, Any>,
             customUserID: String?
         ) {
             requireInstance("userRatingSubmitted") { it.userRatingSubmitted(rating, comment, params, customUserID) }
@@ -673,7 +673,7 @@ class TelemetryDeck(
             id: String,
             category: ErrorCategory?,
             message: String?,
-            parameters: Map<String, String>,
+            parameters: Map<String, Any>,
             floatValue: Double?,
             customUserID: String?
         ) {
@@ -683,7 +683,7 @@ class TelemetryDeck(
         override suspend fun send(
             signalType: String,
             clientUser: String?,
-            additionalPayload: Map<String, String>,
+            additionalPayload: Map<String, Any>,
             floatValue: Double?
         ): Result<Unit> {
             val current = getInstance() ?: run {
@@ -707,7 +707,7 @@ class TelemetryDeck(
 
         override fun processSignal(
             signalName: String,
-            params: Map<String, String>,
+            params: Map<String, Any>,
             floatValue: Double?,
             customUserID: String?
         ) {
@@ -720,7 +720,7 @@ class TelemetryDeck(
 
         override fun signal(
             signalName: String,
-            params: Map<String, String>,
+            params: Map<String, Any>,
             floatValue: Double?,
             customUserID: String?
         ) {
@@ -730,18 +730,18 @@ class TelemetryDeck(
         override fun signal(
             signalName: String,
             customUserID: String?,
-            params: Map<String, String>
+            params: Map<String, Any>
         ) {
             requireInstance("signal") { it.signal(signalName = signalName, customUserID = customUserID, params = params) }
         }
 
-        override fun startDurationSignal(signalName: String, parameters: Map<String, String>, includeBackgroundTime: Boolean) {
+        override fun startDurationSignal(signalName: String, parameters: Map<String, Any>, includeBackgroundTime: Boolean) {
             requireInstance("startDurationSignal") { it.startDurationSignal(signalName, parameters, includeBackgroundTime) }
         }
 
         override fun stopAndSendDurationSignal(
             signalName: String,
-            parameters: Map<String, String>,
+            parameters: Map<String, Any>,
             floatValue: Double?,
             customUserID: String?
         ) {
@@ -764,7 +764,7 @@ class TelemetryDeck(
             priceAmountMicros: Long,
             currencyCode: String,
             offerID: String?,
-            params: Map<String, String>,
+            params: Map<String, Any>,
             customUserID: String?
         ) {
             requireInstance("purchaseCompleted") {

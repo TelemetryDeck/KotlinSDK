@@ -52,8 +52,8 @@ class PlatformContextProvider : TelemetryDeckProvider {
     override fun enrich(
         signalType: String,
         clientUser: String?,
-        additionalPayload: Map<String, String>
-    ): Map<String, String> {
+        additionalPayload: Map<String, Any>
+    ): Map<String, Any> {
         val signalPayload = additionalPayload.toMutableMap()
         for (item in metadata) {
             if (!signalPayload.containsKey(item.key)) {
@@ -87,8 +87,6 @@ class PlatformContextProvider : TelemetryDeckProvider {
         // get current display metrics
         val displayMetrics = getDisplayMetrics(ctx, this.manager?.get()?.debugLogger)
         if (displayMetrics != null) {
-            attributes[Device.ScreenWidth.paramName] = "${displayMetrics.width}"
-            attributes[Device.ScreenHeight.paramName] = "${displayMetrics.height}"
             attributes[Device.ScreenDensity.paramName] = "${displayMetrics.density}"
         }
 

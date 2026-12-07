@@ -380,8 +380,8 @@ class TelemetryDeckTest {
         assertNotNull(paramsForeground)
         assertNotNull(paramsForeAndBackground)
 
-        assertEquals("600.000", paramsForeground?.get("TelemetryDeck.Signal.durationInSeconds"))
-        assertEquals("4200.000", paramsForeAndBackground?.get("TelemetryDeck.Signal.durationInSeconds"))
+        assertEquals(600.0, paramsForeground?.get("TelemetryDeck.Signal.durationInSeconds"))
+        assertEquals(4200.0, paramsForeAndBackground?.get("TelemetryDeck.Signal.durationInSeconds"))
     }
 
     @UiThreadTest

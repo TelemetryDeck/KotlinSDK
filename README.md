@@ -10,6 +10,7 @@ Android applications. Sign up for a free account at [telemetrydeck.com](https://
     * [Using the application manifest](#using-the-application-manifest)
     * [Programmatic Usage](#programmatic-usage)
 * [Sending Signals](#sending-signals)
+    * [Parameters](#parameters)
 * [User Identifiers](#user-identifiers)
     * [Custom User Identifiers](#custom-user-identifiers)
     * [Environment Parameters](#environment-parameters)
@@ -123,6 +124,27 @@ To enqueue a signal to be sent by TelemetryDeck at a later time
 TelemetryDeck.signal("appLaunchedRegularly")
 ```
 
+### Parameters
+
+Signals can carry additional parameters:
+
+```kotlin
+TelemetryDeck.signal(
+    "Wizard.completed",
+    params = mapOf(
+        "source" to "onboarding",            
+        "stepCount" to 4,                    
+        "completionRatio" to 0.75,           
+        "isPremium" to true,                 
+        "sessionToken" to UUID.randomUUID(), 
+        "startedAt" to Clock.System.now(),
+        "selectedTopics" to listOf("a", "b")
+    )
+)
+```
+
+Note: Non-finite numbers (`NaN`, infinity) cannot be represented in JSON and are omitted. Values of any other type are sent as their `toString()` representation.
+
 ## User Identifiers
 
 When `TelemetryDeck` is started for the first time, it will create a user identifier for the user
@@ -175,8 +197,8 @@ outgoing signal
 | `TelemetryDeck.Device.systemVersion`                          | `EnvironmentParameterProvider`  |                                                    |
 | `TelemetryDeck.Device.orientation`                            | `PlatformContextProvider`       |                                                    |
 | `TelemetryDeck.Device.screenDensity`                          | `PlatformContextProvider`       |                                                    |
-| `TelemetryDeck.Device.screenResolutionHeight`                 | `PlatformContextProvider`       |                                                    |
-| `TelemetryDeck.Device.screenResolutionWidth`                  | `PlatformContextProvider`       |                                                    |
+| `TelemetryDeck.Device.screenResolutionHeight`                 | `DisplayParameterProvider`      |                                                    |
+| `TelemetryDeck.Device.screenResolutionWidth`                  | `DisplayParameterProvider`      |                                                    |
 | `TelemetryDeck.Device.brand`                                  | `EnvironmentParameterProvider`  |                                                    |
 | `TelemetryDeck.Device.timeZone`                               | `PlatformContextProvider`       |                                                    |
 | `TelemetryDeck.AppInfo.buildNumber`                           | `EnvironmentParameterProvider`  |                                                    |
@@ -612,15 +634,13 @@ In the implementation of your custom `TelemetryDeckProvider`, you can override t
 override fun enrich(
     signalType: String,
     clientUser: String?,
-    additionalPayload: Map<String, String>
-): Map<String, String> {
+    additionalPayload: Map<String, Any>
+): Map<String, Any> {
     // retrieve the payload of signal
     val signalPayload = additionalPayload.toMutableMap()
     // add additional attributes of your choice
     val today = LocalDateTime.now().dayOfWeek
-    if (today == DayOfWeek.MONDAY) {
-        signalPayload["isMonday"] = "yes"
-    }
+    signalPayload["isMonday"] = today == DayOfWeek.MONDAY
     // return the enriched payload
     return signalPayload
 }

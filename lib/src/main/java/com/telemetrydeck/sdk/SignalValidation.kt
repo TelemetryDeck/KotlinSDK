@@ -18,7 +18,7 @@ internal object SignalValidation {
 
     fun validate(
         signalName: String,
-        params: Map<String, String>,
+        params: Map<String, Any>,
         skipsReservedPrefixValidation: Boolean,
         logger: DebugLogger?,
     ) {

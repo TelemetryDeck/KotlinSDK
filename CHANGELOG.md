@@ -8,6 +8,8 @@
 
 ### Breaking Changes
 
+#### Namespace 
+
 Events are now sent to our v3 ingest endpoint. Custom implementations of `TelemetryApiClient` will have to adopt the new payload signature see https://docs.telemetrydeck.com/ingest/v3/.
 
 With this change, the `namespace` parameter becomes required and will be validated client side before submitting events. `TelemetryDeck.Builder.build()` will throw if namespace is not set. If you're configuring the SDK via `AndroidManifest.xml`, the `com.telemetrydeck.namespace` metadata key is now mandatory.
@@ -25,6 +27,43 @@ TelemetryManagerConfiguration("<YOUR-APP-ID>", "<YOUR-NAMESPACE>")
 <meta-data android:name="com.telemetrydeck.namespace"
     android:value="<YOUR-NAMESPACE>" />
 ```
+
+#### Typed event parameters 
+
+Typed parameter values: event parameters now accept typed values: `String`, `Boolean`, `Int`, `Long`, `Short`, `Byte` (and unsigned variants), `Double`, `Float`, `UUID` (sent as an uppercase string, matching the Swift SDK), `kotlin.time.Instant`, `java.util.Date`, and lists or arrays of these.
+
+```kotlin
+TelemetryDeck.signal("Wizard.completed", mapOf("stepCount" to 4, "isPremium" to true, "completionRatio" to 0.75))
+```
+
+
+Providers are adopting typed parameters as `Map<String, Any>` instead of `Map<String, String>`. If you have an override of the `enrich` method, you will need to adopt the new signature. This also affects implementations of `TelemetryDeckClient` or `TelemetryDeckSignalProcessor`.
+
+
+```kotlin
+// before
+override fun enrich(signalType: String, clientUser: String?, additionalPayload: Map<String, String>): Map<String, String> {
+    return additionalPayload + ("cats" to "2")
+}
+
+// after
+override fun enrich(signalType: String, clientUser: String?, additionalPayload: Map<String, Any>): Map<String, Any> {
+    return additionalPayload + ("cats" to 2)
+}
+```
+
+#### Session duration calculations 
+
+Session duration now counts foreground time only same as our SwiftSDK. `TelemetryDeck.Retention.previousSessionSeconds` and `TelemetryDeck.Retention.averageSessionSeconds` are now based on the time the app has spent in the foreground.
+
+- The foreground moment is persisted whenever the app goes to the background, and when a new session starts while the app is in the foreground (`TelemetryDeck.newSession`, stopping and starting the SDK, or returning after more than 5 minutes in the background).
+
+- If the app is terminated while in the foreground without going to the background first (for example after a crash), the foreground time since it last went to the background is not counted.
+
+
+Session dates are moving to UTC: `TelemetryDeck.Acquisition.firstSessionDate`, `TelemetryDeck.Retention.distinctDaysUsed` and `TelemetryDeck.Retention.distinctDaysUsedLastMonth` now use calendar dates in UTC (`yyyy-MM-dd`) instead of the device's time zone.
+
+
 
 ## 7.3.1
 
