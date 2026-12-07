@@ -49,11 +49,15 @@ internal class TelemetryClient(
     override suspend fun send(
         signals: List<Signal>
     ) {
-        val response = client.post(getServiceUrl()) {
-            setBody(signals.map { it.toIngestFields() })
+        try {
+            val response = client.post(getServiceUrl()) {
+                setBody(signals.map { it.toIngestFields() })
+            }
+            TransmissionException.fromResponse(response.status.value, response.headers[HttpHeaders.RetryAfter])
+                ?.let { throw it }
+        } finally {
+            client.close()
         }
-        println(response.status)
-        client.close()
     }
 
     override fun getServiceUrl(): URL {

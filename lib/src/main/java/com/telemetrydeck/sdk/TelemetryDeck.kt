@@ -24,6 +24,7 @@ import java.security.MessageDigest
 import java.util.UUID
 import kotlin.Result.Companion.failure
 import kotlin.Result.Companion.success
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 
@@ -361,6 +362,11 @@ class TelemetryDeck(
     private suspend fun send(
         signals: List<Signal>
     ): Result<Unit> {
+        val pause = broadcastTimer?.remainingPause() ?: 0L
+        if (pause > 0) {
+            logger?.debug("Transmission paused for $pause more ms, not sending ${signals.size} signals")
+            return failure(TransmissionException.Paused(pause))
+        }
         return try {
             val client = telemetryClientFactory.create(
                 configuration.apiBaseURL,
@@ -375,6 +381,16 @@ class TelemetryDeck(
             logger?.error("Failed to encode ${signals.size} signals, dropping batch: $e")
             broadcastTimer?.resetBackoff()
             success(Unit)
+        } catch (e: TransmissionException.Rejected) {
+            logger?.error("Dropping ${signals.size} signals: ${e.message}")
+            broadcastTimer?.resetBackoff()
+            success(Unit)
+        } catch (e: TransmissionException.Retryable) {
+            logger?.error("${e.message}, retrying ${signals.size} signals")
+            e.retryAfter?.let { broadcastTimer?.pause(it) }
+            failure(e)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger?.error("Failed to send signals due to an error $e ${e.stackTraceToString()}")
             failure(e)
