@@ -197,6 +197,18 @@ interface TelemetryDeckClient {
      */
     fun stopAndSendDurationSignal(signalName: String, parameters: Map<String, String> = emptyMap(), floatValue: Double? = null, customUserID: String? = null)
 
+    /**
+     * Starts sending a `TelemetryDeck.Session.heartbeat` event at the beginning of every interval of active use at the given frequency.
+     *
+     * @param frequency How often heartbeat signals are sent.
+     */
+    fun startHeartbeatEvents(frequency: HeartbeatFrequency)
+
+    /**
+     * Stops sending heartbeat signals.
+     */
+    fun stopHeartbeatEvents()
+
 
     /**
      * Tracks the completion of a purchase event.
