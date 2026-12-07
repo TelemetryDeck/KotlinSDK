@@ -6,7 +6,7 @@ internal class TelemetryClientFactory: TelemetryApiClientFactory {
     override fun create(
         apiBaseURL: URL,
         showDebugLogs: Boolean,
-        namespace: String?,
+        namespace: String,
         logger: DebugLogger?
     ): TelemetryApiClient {
         return TelemetryClient(

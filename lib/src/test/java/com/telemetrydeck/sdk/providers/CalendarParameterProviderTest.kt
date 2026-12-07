@@ -28,14 +28,14 @@ class CalendarParameterProviderTest {
 
         val attributes = sut.enrichInternal(emptyMap(), calendar(2025, 1, 15, 10, 30, 0))
 
-        assertEquals("15", attributes[CalendarParams.DayOfMonth.paramName])
-        assertEquals("3", attributes[CalendarParams.DayOfWeek.paramName])
-        assertEquals("15", attributes[CalendarParams.DayOfYear.paramName])
-        assertEquals("1", attributes[CalendarParams.MonthOfYear.paramName])
-        assertEquals("11", attributes[CalendarParams.HourOfDay.paramName])
-        assertEquals("false", attributes[CalendarParams.IsWeekend.paramName])
+        assertEquals(15, attributes[CalendarParams.DayOfMonth.paramName])
+        assertEquals(3, attributes[CalendarParams.DayOfWeek.paramName])
+        assertEquals(15, attributes[CalendarParams.DayOfYear.paramName])
+        assertEquals(1, attributes[CalendarParams.MonthOfYear.paramName])
+        assertEquals(11, attributes[CalendarParams.HourOfDay.paramName])
+        assertEquals(false, attributes[CalendarParams.IsWeekend.paramName])
         // 3 under the default-locale week rules (java.util.Calendar.WEEK_OF_YEAR)
-        assertEquals("3", attributes[CalendarParams.WeekOfYear.paramName])
+        assertEquals(3, attributes[CalendarParams.WeekOfYear.paramName])
     }
 
     @Test
@@ -45,9 +45,9 @@ class CalendarParameterProviderTest {
 
         val attributes = sut.enrichInternal(emptyMap(), calendar(2025, 1, 19, 23, 0, 0))
 
-        assertEquals("7", attributes[CalendarParams.DayOfWeek.paramName])
-        assertEquals("true", attributes[CalendarParams.IsWeekend.paramName])
-        assertEquals("24", attributes[CalendarParams.HourOfDay.paramName])
+        assertEquals(7, attributes[CalendarParams.DayOfWeek.paramName])
+        assertEquals(true, attributes[CalendarParams.IsWeekend.paramName])
+        assertEquals(24, attributes[CalendarParams.HourOfDay.paramName])
     }
 
     @Test
@@ -57,8 +57,8 @@ class CalendarParameterProviderTest {
 
         val attributes = sut.enrichInternal(emptyMap(), calendar(2025, 1, 18, 12, 0, 0))
 
-        assertEquals("6", attributes[CalendarParams.DayOfWeek.paramName])
-        assertEquals("true", attributes[CalendarParams.IsWeekend.paramName])
+        assertEquals(6, attributes[CalendarParams.DayOfWeek.paramName])
+        assertEquals(true, attributes[CalendarParams.IsWeekend.paramName])
     }
 
     @Test
@@ -68,9 +68,9 @@ class CalendarParameterProviderTest {
 
         val attributes = sut.enrichInternal(emptyMap(), calendar(2025, 1, 13, 0, 0, 0))
 
-        assertEquals("1", attributes[CalendarParams.DayOfWeek.paramName])
-        assertEquals("false", attributes[CalendarParams.IsWeekend.paramName])
-        assertEquals("1", attributes[CalendarParams.HourOfDay.paramName])
+        assertEquals(1, attributes[CalendarParams.DayOfWeek.paramName])
+        assertEquals(false, attributes[CalendarParams.IsWeekend.paramName])
+        assertEquals(1, attributes[CalendarParams.HourOfDay.paramName])
     }
 
     @Test
@@ -80,7 +80,7 @@ class CalendarParameterProviderTest {
         val attributes = sut.enrichInternal(mapOf("custom" to "value"), calendar(2025, 6, 1, 8, 0, 0))
 
         assertEquals("value", attributes["custom"])
-        assertEquals("6", attributes[CalendarParams.MonthOfYear.paramName])
+        assertEquals(6, attributes[CalendarParams.MonthOfYear.paramName])
     }
 
     @Test
@@ -108,7 +108,7 @@ class CalendarParameterProviderTest {
 
             assertEquals(
                 "Calendar.DAY_OF_WEEK=$calendarDayOfWeek must map to ISO day $isoDayOfWeek",
-                "$isoDayOfWeek",
+                isoDayOfWeek,
                 attributes[CalendarParams.DayOfWeek.paramName]
             )
         }
@@ -129,7 +129,7 @@ class CalendarParameterProviderTest {
 
             assertEquals(
                 "month=$month must map to quarter $quarter",
-                "$quarter",
+                quarter,
                 attributes[CalendarParams.QuarterOfYear.paramName]
             )
         }

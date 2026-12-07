@@ -19,6 +19,7 @@ class InMemoryModeTest {
     fun inMemoryOnly_uses_MemorySignalCache() {
         val manager = TelemetryDeck.Builder()
             .appID(appID)
+            .namespace("test")
             .inMemoryOnly(true)
             .build(null)
 
@@ -29,6 +30,7 @@ class InMemoryModeTest {
     fun inMemoryOnly_uses_FileUserIdentityProvider_with_InMemoryStorage() {
         val manager = TelemetryDeck.Builder()
             .appID(appID)
+            .namespace("test")
             .inMemoryOnly(true)
             .build(null)
 
@@ -40,6 +42,7 @@ class InMemoryModeTest {
     fun inMemoryOnly_uses_MemorySessionProvider() {
         val manager = TelemetryDeck.Builder()
             .appID(appID)
+            .namespace("test")
             .inMemoryOnly(true)
             .build(null)
 
@@ -51,6 +54,7 @@ class InMemoryModeTest {
         val customCache = MemorySignalCache(cacheLimit = 5)
         val manager = TelemetryDeck.Builder()
             .appID(appID)
+            .namespace("test")
             .inMemoryOnly(true)
             .signalCache(customCache)
             .build(null)
@@ -63,6 +67,7 @@ class InMemoryModeTest {
         val customStorage = InMemoryStorage()
         val manager = TelemetryDeck.Builder()
             .appID(appID)
+            .namespace("test")
             .inMemoryOnly(true)
             .storage(customStorage)
             .build(null)
@@ -80,6 +85,7 @@ class InMemoryModeTest {
         }
         val manager = TelemetryDeck.Builder()
             .appID(appID)
+            .namespace("test")
             .inMemoryOnly(true)
             .identityProvider(customIdentity)
             .build(null)
@@ -98,6 +104,7 @@ class InMemoryModeTest {
         }
         val manager = TelemetryDeck.Builder()
             .appID(appID)
+            .namespace("test")
             .inMemoryOnly(true)
             .sessionProvider(customSession)
             .build(null)
@@ -109,6 +116,7 @@ class InMemoryModeTest {
     fun inMemoryOnly_anonymous_user_produces_non_empty_stable_clientUser() {
         val manager = TelemetryDeck.Builder()
             .appID(appID)
+            .namespace("test")
             .inMemoryOnly(true)
             .build(null)
 
@@ -124,6 +132,7 @@ class InMemoryModeTest {
     fun inMemoryOnly_anonymous_user_is_stable_within_instance() {
         val manager = TelemetryDeck.Builder()
             .appID(appID)
+            .namespace("test")
             .inMemoryOnly(true)
             .build(null)
 
@@ -137,8 +146,8 @@ class InMemoryModeTest {
 
     @Test
     fun inMemoryOnly_anonymous_user_differs_between_instances() {
-        val manager1 = TelemetryDeck.Builder().appID(appID).inMemoryOnly(true).build(null)
-        val manager2 = TelemetryDeck.Builder().appID(appID).inMemoryOnly(true).build(null)
+        val manager1 = TelemetryDeck.Builder().appID(appID).namespace("test").inMemoryOnly(true).build(null)
+        val manager2 = TelemetryDeck.Builder().appID(appID).namespace("test").inMemoryOnly(true).build(null)
 
         manager1.signal("event")
         manager2.signal("event")
@@ -155,6 +164,7 @@ class InMemoryModeTest {
     fun nullContext_uses_MemorySignalCache() {
         val manager = TelemetryDeck.Builder()
             .appID(appID)
+            .namespace("test")
             .build(null)
 
         Assert.assertTrue(manager.cache is MemorySignalCache)
@@ -164,6 +174,7 @@ class InMemoryModeTest {
     fun nullContext_uses_FileUserIdentityProvider_with_InMemoryStorage() {
         val manager = TelemetryDeck.Builder()
             .appID(appID)
+            .namespace("test")
             .build(null)
 
         Assert.assertTrue(manager.identityProvider is FileUserIdentityProvider)
@@ -174,6 +185,7 @@ class InMemoryModeTest {
     fun nullContext_uses_MemorySessionProvider() {
         val manager = TelemetryDeck.Builder()
             .appID(appID)
+            .namespace("test")
             .build(null)
 
         Assert.assertTrue(manager.sessionManager is MemorySessionProvider)
@@ -183,6 +195,7 @@ class InMemoryModeTest {
     fun nullContext_anonymous_user_produces_non_empty_stable_clientUser() {
         val manager = TelemetryDeck.Builder()
             .appID(appID)
+            .namespace("test")
             .build(null)
 
         manager.signal("test.event")

@@ -24,6 +24,7 @@ class FailingStorageLifecycleTest {
 
     private fun buildManager(): TelemetryDeck = TelemetryDeck.Builder()
         .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+        .namespace("test")
         .storage(failingStorage)
         .build(RuntimeEnvironment.getApplication())
 

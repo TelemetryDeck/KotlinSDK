@@ -27,6 +27,7 @@ class SessionTrackingConcurrencyTest {
     fun enrich_survives_concurrent_foreground_and_background_transitions() = runBlocking {
         val manager = TelemetryDeck.Builder()
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .build(RuntimeEnvironment.getApplication())
         val sut = manager.sessionManager as SessionTrackingSignalProvider
         sut.handleOnForeground()
@@ -48,7 +49,7 @@ class SessionTrackingConcurrencyTest {
                                     sut.handleOnForeground(now)
                                 }
                                 val attributes = sut.enrich("signal", "clientUser", emptyMap())
-                                val firstSessionDate = attributes[Acquisition.FirstSessionDate.paramName]
+                                val firstSessionDate = attributes[Acquisition.FirstSessionDate.paramName] as String?
                                 if (firstSessionDate != null && firstSessionDate.isNotEmpty() && !dayPattern.matches(firstSessionDate)) {
                                     throw AssertionError("malformed firstSessionDate: $firstSessionDate")
                                 }
@@ -69,7 +70,7 @@ class SessionTrackingConcurrencyTest {
 
         // the provider must still be in a well-formed, queryable state afterwards
         val finalAttributes = sut.enrich("signal", "clientUser", emptyMap())
-        val finalFirstSessionDate = finalAttributes[Acquisition.FirstSessionDate.paramName]
+        val finalFirstSessionDate = finalAttributes[Acquisition.FirstSessionDate.paramName] as String?
         assertTrue(
             "expected a well-formed yyyy-MM-dd firstSessionDate, got $finalFirstSessionDate",
             finalFirstSessionDate != null && dayPattern.matches(finalFirstSessionDate)

@@ -19,6 +19,7 @@ import kotlinx.serialization.Serializable
 import java.lang.ref.WeakReference
 import java.util.Calendar
 import java.util.GregorianCalendar
+import java.util.TimeZone
 import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
@@ -39,7 +40,9 @@ class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, Defaul
     private var manager: WeakReference<TelemetryDeckSignalProcessor>? = null
     private var providerState: TrackingState? = null
     private var requestedSessionID: UUID? = null
+    private var foregroundSince: Instant? = null
     private val fileName = "telemetrydeckstracking"
+    private val utc = TimeZone.getTimeZone("UTC")
     private val dayStringPattern = Regex("""^(\d{4})-(\d{2})-(\d{2})$""")
 
     override fun register(ctx: Context?, client: TelemetryDeckSignalProcessor) {
@@ -62,23 +65,36 @@ class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, Defaul
     }
 
     override fun stop() {
+        handleOnStop(Clock.System.now())
         ProcessLifecycleOwner.get().lifecycle.removeObserver(this)
+    }
+
+    @Synchronized
+    internal fun handleOnStop(now: Instant) {
+        val currentState = this.providerState
+        if (currentState == null || foregroundSince == null) {
+            return
+        }
+        val updatedState = addForegroundTime(currentState, now)
+        foregroundSince = null
+        this.providerState = updatedState
+        storage?.writeState(fileName, updatedState, manager?.get()?.debugLogger)
     }
 
     override fun enrich(
         signalType: String,
         clientUser: String?,
-        additionalPayload: Map<String, String>
-    ): Map<String, String> {
+        additionalPayload: Map<String, Any>
+    ): Map<String, Any> {
         return enrichInternal(signalType, clientUser, additionalPayload, Clock.System.now())
     }
 
     internal fun enrichInternal(
         signalType: String,
         clientUser: String?,
-        additionalPayload: Map<String, String>,
+        additionalPayload: Map<String, Any>,
         now: Instant
-    ): Map<String, String> {
+    ): Map<String, Any> {
         val signalPayload = additionalPayload.toMutableMap()
         for (item in createMetadata(now)) {
             if (!signalPayload.containsKey(item.key)) {
@@ -88,7 +104,7 @@ class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, Defaul
         return signalPayload
     }
 
-    private fun createMetadata(now: Instant): Map<String, String> {
+    private fun createMetadata(now: Instant): Map<String, Any> {
         val currentState = this.providerState?.copy() ?: return emptyMap()
 
         val thirtyDaysAgo = now - 30.days
@@ -97,22 +113,22 @@ class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, Defaul
             dayStart > thirtyDaysAgo && dayStart < now
         }
 
-        val attributes = mutableMapOf(
+        val attributes = mutableMapOf<String, Any>(
             com.telemetrydeck.sdk.params.Acquisition.FirstSessionDate.paramName to (currentState.distinctDays.firstOrNull() ?: ""),
-            Retention.DistinctDaysUsed.paramName to "${currentState.distinctDays.size}",
-            Retention.DistinctDaysUsedLastMonth.paramName to "${daysLastMonth.size}",
-            Retention.TotalSessionsCount.paramName to "${currentState.lifetimeSessionsCount ?: 0}",
+            Retention.DistinctDaysUsed.paramName to currentState.distinctDays.size,
+            Retention.DistinctDaysUsedLastMonth.paramName to daysLastMonth.size,
+            Retention.TotalSessionsCount.paramName to (currentState.lifetimeSessionsCount ?: 0),
         )
 
         if (currentState.sessions.isNotEmpty()) {
             val completedSessions = currentState.sessions.filter { it.ended != null }
             if (completedSessions.isNotEmpty()) {
                 attributes[Retention.AverageSessionSeconds.paramName] =
-                    "${completedSessions.map { it.durationMillis / 1000 }.average().toInt()}"
+                    completedSessions.map { it.durationMillis / 1000 }.average().toInt()
 
                 val lastCompletedSession = completedSessions.lastOrNull {it.ended != null }
                 if (lastCompletedSession != null) {
-                    attributes[Retention.PreviousSessionSeconds.paramName] = "%.3f".format(lastCompletedSession.durationMillis / 1000.0)
+                    attributes[Retention.PreviousSessionSeconds.paramName] = lastCompletedSession.durationMillis / 1000
                 }
             }
         }
@@ -125,6 +141,7 @@ class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, Defaul
         runProvider(this, manager?.get()?.debugLogger, Unit) { handleOnForeground() }
     }
 
+    @Synchronized
     fun handleOnForeground(now: Instant = Clock.System.now()) {
         this.manager?.get()?.debugLogger?.debug("Starting session tracking")
         restoreStateIfNeeded()
@@ -146,6 +163,9 @@ class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, Defaul
         }
         // stop future sessions from trying to use this ID
         requestedSessionID = null
+        if (foregroundSince == null) {
+            foregroundSince = now
+        }
 
         // with a running session, we can send new install signal
         if (newInstall) {
@@ -197,18 +217,29 @@ class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, Defaul
 
     private fun endLastSessionIfPresent(state: TrackingState, now: Instant): TrackingState {
         val lastSession = state.sessions.lastOrNull()
-            ?: // nothing to do
+        if (lastSession == null || lastSession.ended != null) {
             return state
+        }
 
-        var result = state.copy()
-        // mark the session as ended and calculate the duration
         this.manager?.get()?.debugLogger?.debug("Session tracking finalizing current session")
-
-        val durationMillis = (now - lastSession.firstStart).inWholeMilliseconds
-        result = result.copy(
-            sessions = result.sessions.dropLast(1) + lastSession.copy(ended = now, durationMillis = durationMillis),
+        return state.copy(
+            sessions = state.sessions.dropLast(1) + lastSession.copy(ended = now),
         )
-        return result
+    }
+
+    /**
+     * Adds the time spent in the foreground since [foregroundSince] to the running session.
+     */
+    private fun addForegroundTime(state: TrackingState, now: Instant): TrackingState {
+        val since = foregroundSince ?: return state
+        val lastSession = state.sessions.lastOrNull()
+        if (lastSession == null || lastSession.ended != null) {
+            return state
+        }
+        val foregroundMillis = (now - since).inWholeMilliseconds.coerceAtLeast(0)
+        return state.copy(
+            sessions = state.sessions.dropLast(1) + lastSession.copy(durationMillis = lastSession.durationMillis + foregroundMillis),
+        )
     }
 
     private fun updateDistinctDays(state: TrackingState, now: Instant): TrackingState {
@@ -221,7 +252,7 @@ class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, Defaul
     }
 
     private fun dayString(instant: Instant): String {
-        val calendar = GregorianCalendar()
+        val calendar = GregorianCalendar(utc)
         calendar.timeInMillis = instant.toEpochMilliseconds()
         val year = calendar.get(Calendar.YEAR).toString().padStart(4, '0')
         val month = (calendar.get(Calendar.MONTH) + 1).toString().padStart(2, '0')
@@ -233,7 +264,7 @@ class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, Defaul
         val match = dayStringPattern.matchEntire(value) ?: return null
         val (year, month, day) = match.destructured
         return try {
-            val calendar = GregorianCalendar()
+            val calendar = GregorianCalendar(utc)
             calendar.clear()
             calendar.set(year.toInt(), month.toInt() - 1, day.toInt())
             Instant.fromEpochMilliseconds(calendar.timeInMillis)
@@ -260,11 +291,13 @@ class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, Defaul
         runProvider(this, manager?.get()?.debugLogger, Unit) { handleOnBackground() }
     }
 
+    @Synchronized
     fun handleOnBackground(now: Instant = Clock.System.now()) {
         this.manager?.get()?.debugLogger?.debug("Session tracking is shutting down")
-        val currentState = this.providerState?.copy(
-            lastEnteredBackground = now
-        )
+        val currentState = this.providerState?.let {
+            addForegroundTime(it, now).copy(lastEnteredBackground = now)
+        }
+        foregroundSince = null
         if (currentState != null) {
             this.providerState = currentState
             storage?.writeState(fileName, currentState, manager?.get()?.debugLogger)
@@ -282,7 +315,7 @@ class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, Defaul
         val firstStart: Instant,
         @Serializable(with = DateSerializer::class)
         val ended: Instant?,
-        // The duration of the session covering the time when the user was actively interacting with the app (based on the app's lifecycle)
+        // The time the app spent in the foreground during the session, updated whenever the app enters the background
         val durationMillis: Long
     )
 
@@ -306,10 +339,15 @@ class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, Defaul
         startSession(sessionID, Clock.System.now())
     }
 
-    private fun startSession(sessionID: UUID, now: Instant) {
+    @Synchronized
+    internal fun startSession(sessionID: UUID, now: Instant) {
         this.manager?.get()?.debugLogger?.debug("Starting a new session $sessionID")
         var currentState = this.providerState?.copy()
             ?: throw IllegalStateException("Session tracking is not running yet")
+        currentState = addForegroundTime(currentState, now)
+        if (foregroundSince != null) {
+            foregroundSince = now
+        }
         currentState = endLastSessionIfPresent(currentState, now)
         currentState = startNewSessionAndTruncateStorage(currentState, now, sessionID)
         storage?.writeState(fileName, currentState, manager?.get()?.debugLogger)

@@ -40,10 +40,10 @@ interface TelemetryDeckClient {
      * Sends signal: `TelemetryDeck.Acquisition.userAcquired`
      *
      * @param channel The acquisition channel (e.g., "organic", "facebook_ads", "google_search").
-     * @param params A map of additional string key-value pairs that provide further context about the signal.
+     * @param params A map of additional key-value pairs that provide further context about the signal.
      * @param customUserID An optional string specifying a custom user identifier.
      */
-    fun acquiredUser(channel: String, params: Map<String, String> = emptyMap(), customUserID: String? = null)
+    fun acquiredUser(channel: String, params: Map<String, Any> = emptyMap(), customUserID: String? = null)
 
 
     /**
@@ -52,10 +52,10 @@ interface TelemetryDeckClient {
      * Sends signal: `TelemetryDeck.Acquisition.leadStarted`
      *
      * @param leadId A unique identifier for the lead (e.g., email, signup ID).
-     * @param params A map of additional string key-value pairs that provide further context about the signal.
+     * @param params A map of additional key-value pairs that provide further context about the signal.
      * @param customUserID An optional string specifying a custom user identifier.
      */
-    fun leadStarted(leadId: String, params: Map<String, String> = emptyMap(), customUserID: String? = null)
+    fun leadStarted(leadId: String, params: Map<String, Any> = emptyMap(), customUserID: String? = null)
 
 
     /**
@@ -64,20 +64,20 @@ interface TelemetryDeckClient {
      * Sends signal: `TelemetryDeck.Acquisition.leadConverted`
      *
      * @param leadId The unique identifier for the lead that converted.
-     * @param params A map of additional string key-value pairs that provide further context about the signal.
+     * @param params A map of additional key-value pairs that provide further context about the signal.
      * @param customUserID An optional string specifying a custom user identifier.
      */
-    fun leadConverted(leadId: String, params: Map<String, String> = emptyMap(), customUserID: String? = null)
+    fun leadConverted(leadId: String, params: Map<String, Any> = emptyMap(), customUserID: String? = null)
 
     /**
      * Tracks when a user successfully completes the onboarding process.
      *
      * Sends signal: `TelemetryDeck.Activation.onboardingCompleted`
      *
-     * @param params A map of additional string key-value pairs that provide further context about the signal.
+     * @param params A map of additional key-value pairs that provide further context about the signal.
      * @param customUserID An optional string specifying a custom user identifier.
      */
-    fun onboardingCompleted(params: Map<String, String> = emptyMap(), customUserID: String? = null)
+    fun onboardingCompleted(params: Map<String, Any> = emptyMap(), customUserID: String? = null)
 
     /**
      * Tracks when a user engages with a core feature of the application.
@@ -85,12 +85,12 @@ interface TelemetryDeckClient {
      * Sends signal: `TelemetryDeck.Activation.coreFeatureUsed`
      *
      * @param featureName The name of the core feature that was used.
-     * @param params A map of additional string key-value pairs that provide further context about the signal.
+     * @param params A map of additional key-value pairs that provide further context about the signal.
      * @param customUserID An optional string specifying a custom user identifier.
      */
     fun coreFeatureUsed(
         featureName: String,
-        params: Map<String, String> = emptyMap(),
+        params: Map<String, Any> = emptyMap(),
         customUserID: String? = null
     )
 
@@ -105,7 +105,7 @@ interface TelemetryDeckClient {
     suspend fun send(
         signalType: String,
         clientUser: String? = null,
-        additionalPayload: Map<String, String> = emptyMap(),
+        additionalPayload: Map<String, Any> = emptyMap(),
         floatValue: Double? = null,
     ): Result<Unit>
 
@@ -124,14 +124,14 @@ interface TelemetryDeckClient {
      *  If you prefer to control the lifecycle of signals, use the [send] method instead.
      *
      * @param signalName The name of the signal to be sent. This is a string that identifies the type of event or action being reported.
-     * @param params A map of additional string key-value pairs that provide further context about the signal.
+     * @param params A map of additional key-value pairs that provide further context about the signal.
      * @param floatValue An optional floating-point number that can be used to provide numerical data about the signal.
      * @param customUserID An optional string specifying a custom user identifier. If provided, it will override the default user identifier from the configuration.
      *
      */
     fun signal(
         signalName: String,
-        params: Map<String, String> = emptyMap(),
+        params: Map<String, Any> = emptyMap(),
         floatValue: Double? = null,
         customUserID: String? = null,
     )
@@ -151,13 +151,13 @@ interface TelemetryDeckClient {
      *
      * @param signalName The name of the signal to be sent. This is a string that identifies the type of event or action being reported.
      * @param customUserID An optional string specifying a custom user identifier. If provided, it will override the default user identifier from the configuration.
-     * @param params A map of additional string key-value pairs that provide further context about the signal.
+     * @param params A map of additional key-value pairs that provide further context about the signal.
      *
      */
     fun signal(
         signalName: String,
         customUserID: String? = null,
-        params: Map<String, String> = emptyMap(),
+        params: Map<String, Any> = emptyMap(),
     )
 
     /** Starts tracking the duration of a signal without sending it yet.
@@ -168,12 +168,12 @@ interface TelemetryDeckClient {
      * Calling this method twice for the same signal name will replace the previous tracking.
      *
      * @param signalName The name of the signal to track. This will be used to identify and stop the duration tracking later.
-     * @param parameters A dictionary of additional string key-value pairs that will be included when the duration signal is eventually sent.
+     * @param parameters A map of additional key-value pairs that will be included when the duration signal is eventually sent.
      * @param includeBackgroundTime Indicates if the duration tracked will include the time spent in the background.
      */
     fun startDurationSignal(
         signalName: String,
-        parameters: Map<String, String> = emptyMap(),
+        parameters: Map<String, Any> = emptyMap(),
         includeBackgroundTime: Boolean = false
     )
 
@@ -195,7 +195,19 @@ interface TelemetryDeckClient {
      * @param customUserID An optional string specifying a custom user identifier. If provided, it will override the default user identifier from the configuration.
      *
      */
-    fun stopAndSendDurationSignal(signalName: String, parameters: Map<String, String> = emptyMap(), floatValue: Double? = null, customUserID: String? = null)
+    fun stopAndSendDurationSignal(signalName: String, parameters: Map<String, Any> = emptyMap(), floatValue: Double? = null, customUserID: String? = null)
+
+    /**
+     * Starts sending a `TelemetryDeck.Session.heartbeat` event at the beginning of every interval of active use at the given frequency.
+     *
+     * @param frequency How often heartbeat signals are sent.
+     */
+    fun startHeartbeatEvents(frequency: HeartbeatFrequency)
+
+    /**
+     * Stops sending heartbeat signals.
+     */
+    fun stopHeartbeatEvents()
 
 
     /**
@@ -209,7 +221,7 @@ interface TelemetryDeckClient {
      * @param priceAmountMicros The price of the product in micro-units of the currency (e.g., 1,000,000 micro-units equal 1 unit of the currency).
      * @param currencyCode The ISO 4217 currency code (e.g., "EUR" for Euro) used for the purchase.
      * @param offerID: The specific offer identifier for subscription products.
-     * @param params A map of additional string key-value pairs that provide further context about the signal.
+     * @param params A map of additional key-value pairs that provide further context about the signal.
      * @param customUserID An optional string specifying a custom user identifier. If provided, it will override the default user identifier from the configuration.
      *
      *
@@ -260,18 +272,18 @@ interface TelemetryDeckClient {
      *
      * ```
      */
-    fun purchaseCompleted(event: PurchaseEvent, countryCode: String, productID: String, purchaseType: PurchaseType, priceAmountMicros: Long, currencyCode: String, offerID: String? = null, params: Map<String, String> = emptyMap(), customUserID: String? = null)
+    fun purchaseCompleted(event: PurchaseEvent, countryCode: String, productID: String, purchaseType: PurchaseType, priceAmountMicros: Long, currencyCode: String, offerID: String? = null, params: Map<String, Any> = emptyMap(), customUserID: String? = null)
 
     /**
      * Send a `TelemetryDeck.Revenue.paywallShown` signal with the provided reason.
      *
      * @param reason The reason why the paywall was shown (e.g., "trial_ended", "feature_locked").
-     * @param params A map of additional string key-value pairs that provide further context about the signal.
+     * @param params A map of additional key-value pairs that provide further context about the signal.
      * @param customUserID An optional string specifying a custom user identifier.
      */
     fun paywallShown(
         reason: String,
-        params: Map<String, String> = emptyMap(),
+        params: Map<String, Any> = emptyMap(),
         customUserID: String? = null
     )
 
@@ -282,13 +294,13 @@ interface TelemetryDeckClient {
      *
      * @param receiversCount The number of receivers the referral was sent to (defaults to 1).
      * @param kind Optional string describing the kind of referral (e.g., "email", "social_share").
-     * @param params A map of additional string key-value pairs that provide further context about the signal.
+     * @param params A map of additional key-value pairs that provide further context about the signal.
      * @param customUserID An optional string specifying a custom user identifier.
      */
     fun referralSent(
         receiversCount: Int = 1,
         kind: String? = null,
-        params: Map<String, String> = emptyMap(),
+        params: Map<String, Any> = emptyMap(),
         customUserID: String? = null
     )
 
@@ -301,13 +313,13 @@ interface TelemetryDeckClient {
      *
      * @param rating The rating value (must be between 0 and 10 inclusive).
      * @param comment Optional comment accompanying the rating.
-     * @param params A map of additional string key-value pairs that provide further context about the signal.
+     * @param params A map of additional key-value pairs that provide further context about the signal.
      * @param customUserID An optional string specifying a custom user identifier.
      */
     fun userRatingSubmitted(
         rating: Int,
         comment: String? = null,
-        params: Map<String, String> = emptyMap(),
+        params: Map<String, Any> = emptyMap(),
         customUserID: String? = null
     )
 
@@ -319,7 +331,7 @@ interface TelemetryDeckClient {
      * @param id A unique identifier for the error (e.g., error code, exception class name).
      * @param category The category of the error (e.g., thrown exception, user input, app state).
      * @param message An optional error message describing what went wrong.
-     * @param parameters A map of additional string key-value pairs that provide further context about the error.
+     * @param parameters A map of additional key-value pairs that provide further context about the error.
      * @param floatValue An optional floating-point number that can be used to provide numerical data about the error.
      * @param customUserID An optional string specifying a custom user identifier.
      */
@@ -327,7 +339,7 @@ interface TelemetryDeckClient {
         id: String,
         category: ErrorCategory? = null,
         message: String? = null,
-        parameters: Map<String, String> = emptyMap(),
+        parameters: Map<String, Any> = emptyMap(),
         floatValue: Double? = null,
         customUserID: String? = null
     )

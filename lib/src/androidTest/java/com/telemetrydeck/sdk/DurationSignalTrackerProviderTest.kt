@@ -19,13 +19,10 @@ import kotlin.time.Duration.Companion.milliseconds
 @RunWith(AndroidJUnit4::class)
 class DurationSignalTrackerProviderTest {
 
-    // One or more digits, a dot, then exactly three digits
-    val durationPrecisionFormat = Regex("^\\d+\\.\\d{3}$")
-
     private fun createSut(): DurationSignalTrackerProvider {
         val appContext = ApplicationProvider.getApplicationContext<Application>()
         val sut = DurationSignalTrackerProvider()
-        sut.register(appContext, TelemetryDeck(configuration = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536"), providers = emptyList()))
+        sut.register(appContext, TelemetryDeck(configuration = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536", "test"), providers = emptyList()))
         return sut
     }
 
@@ -46,14 +43,12 @@ class DurationSignalTrackerProviderTest {
         val params = sut.stopTracking("signal1", emptyMap())
 
 
-        val value = params?.get(Signal.DurationInSeconds.signalName)
+        val value = params?.get(Signal.DurationInSeconds.signalName) as Double?
 
-        // ensure precision of 3
         assert(value != null)
-        assert(value!!.matches(durationPrecisionFormat))
 
         // assert a duration is present and bigger or euqal to 5
-        val duration = value.toDouble()
+        val duration = value!!
         assert(duration >= 5.0)
     }
 
@@ -69,14 +64,12 @@ class DurationSignalTrackerProviderTest {
         assertEquals("value1", params?.get("param1"))
         assertEquals("value3", params?.get("param2"))
 
-        val value = params?.get(Signal.DurationInSeconds.signalName)
+        val value = params?.get(Signal.DurationInSeconds.signalName) as Double?
 
-        // ensure precision of 3
         assert(value != null)
-        assert(value!!.matches(durationPrecisionFormat))
 
         // assert a duration is present and bigger or euqal to 5
-        val duration = value.toDouble()
+        val duration = value!!
         assert(duration >= 5.0)
     }
 
@@ -98,13 +91,11 @@ class DurationSignalTrackerProviderTest {
         assertEquals("value1", params?.get("param1"))
         assertEquals("value3", params?.get("param2"))
 
-        val value = params?.get(Signal.DurationInSeconds.signalName)
+        val value = params?.get(Signal.DurationInSeconds.signalName) as Double?
 
-        // ensure precision of 3
         assert(value != null)
-        assert(value!!.matches(durationPrecisionFormat))
 
-        val duration = value.toDouble()
+        val duration = value!!
         assert(duration > 7200)
     }
 
@@ -127,13 +118,11 @@ class DurationSignalTrackerProviderTest {
         assertEquals("value1", params?.get("param1"))
         assertEquals("value3", params?.get("param2"))
 
-        val value = params?.get(Signal.DurationInSeconds.signalName)
+        val value = params?.get(Signal.DurationInSeconds.signalName) as Double?
 
-        // ensure precision of 3
         assert(value != null)
-        assert(value!!.matches(durationPrecisionFormat))
 
-        val duration = value.toDouble()
+        val duration = value!!
         assert(duration < 3600)
     }
 }

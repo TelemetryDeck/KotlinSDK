@@ -56,27 +56,24 @@ class SignalsUnitTest {
     }
 
     @Test
-    fun telemetryClient_correct_service_url() {
-        val client = TelemetryClient(URL("https://nom.telemetrydeck.com"), false, null, null)
-
-        val endpointUrl = client.getServiceUrl()
-
-        assertEquals(
-            "https://nom.telemetrydeck.com/v2/",
-            endpointUrl.toString()
-        )
-    }
-
-    @Test
-    fun telemetryClient_correct_service_url_with_namespace() {
+    fun telemetryClient_posts_to_v3_namespace_url() {
         val client = TelemetryClient(URL("https://nom.telemetrydeck.com"), false, "deltaquadrant", null)
 
         val endpointUrl = client.getServiceUrl()
 
         assertEquals(
-            "https://nom.telemetrydeck.com/v2/namespace/deltaquadrant/",
+            "https://nom.telemetrydeck.com/v3/deltaquadrant/",
             endpointUrl.toString()
         )
+    }
+
+    @Test
+    fun telemetryClient_keeps_base_url_path() {
+        val withSlash = TelemetryClient(URL("https://proxy.example.com/telemetry/"), false, "acme", null)
+        val withoutSlash = TelemetryClient(URL("https://proxy.example.com/telemetry"), false, "acme", null)
+
+        assertEquals("https://proxy.example.com/telemetry/v3/acme/", withSlash.getServiceUrl().toString())
+        assertEquals("https://proxy.example.com/telemetry/v3/acme/", withoutSlash.getServiceUrl().toString())
     }
 
 

@@ -11,6 +11,7 @@ import com.telemetrydeck.sdk.DebugLogger
 import com.telemetrydeck.sdk.TelemetryDeckProvider
 import com.telemetrydeck.sdk.TelemetryDeckSignalProcessor
 import com.telemetrydeck.sdk.TelemetryDeckTypedProvider
+import com.telemetrydeck.sdk.params.Device
 import com.telemetrydeck.sdk.params.Screens
 import com.telemetrydeck.sdk.platform.DisplaySize
 import com.telemetrydeck.sdk.platform.getConnectedDisplaySizes
@@ -108,6 +109,8 @@ class DisplayParameterProvider internal constructor(
         params[Screens.PrimaryWidth.paramName] = JsonPrimitive(primary.width)
         params[Screens.PrimaryHeight.paramName] = JsonPrimitive(primary.height)
         params[Screens.PrimaryResolution.paramName] = JsonPrimitive(resolutionString(primary))
+        params[Device.ScreenWidth.paramName] = JsonPrimitive(primary.width.toDouble())
+        params[Device.ScreenHeight.paramName] = JsonPrimitive(primary.height.toDouble())
         params[Screens.AllWidth.paramName] = JsonArray(displays.map { JsonPrimitive(it.width) })
         params[Screens.AllHeight.paramName] = JsonArray(displays.map { JsonPrimitive(it.height) })
         params[Screens.AllResolution.paramName] = JsonArray(displays.map { JsonPrimitive(resolutionString(it)) })

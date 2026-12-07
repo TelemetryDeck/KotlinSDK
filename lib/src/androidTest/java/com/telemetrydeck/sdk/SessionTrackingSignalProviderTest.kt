@@ -44,7 +44,7 @@ class SessionTrackingSignalProviderTest {
         val session = state.sessions.first()
         // since we haven't started a new session, as per the session should still be considered ongoing
         assertNull(session.ended)
-        assertEquals(0L, session.durationMillis)
+        assertEquals(240000L, session.durationMillis)
         assertEquals(1, state.sessions.size)
     }
 
@@ -70,7 +70,7 @@ class SessionTrackingSignalProviderTest {
 
         val session = state.sessions.first()
         assertNull(session.ended)
-        assertEquals(0L, session.durationMillis)
+        assertEquals(3600000L, session.durationMillis)
         assertEquals(1, state.sessions.size)
     }
 
@@ -97,7 +97,7 @@ class SessionTrackingSignalProviderTest {
         val session = state.sessions.first()
         assertNotNull(session.ended)
         assertEquals("2025-02-22T12:05:01.000Z", formatTimeStamp(session.ended!!)) // session end time matches start time of next session
-        assertEquals(3901000L, session.durationMillis)
+        assertEquals(3600000L, session.durationMillis)
         assertEquals(2, state.sessions.size)
         val secondSession = state.sessions[1]
         assertNotEquals(session.id, secondSession.id)
@@ -171,7 +171,7 @@ class SessionTrackingSignalProviderTest {
 
         val session = state.sessions.first()
         assertNotNull(session.ended)
-        assertEquals("2025-02-22T12:05:01.000Z", formatTimeStamp(session.ended!!)) // session end time matches start time of next session
+        assertEquals("2025-02-22T11:05:01.000Z", formatTimeStamp(session.ended!!)) // a session that has already ended keeps its stored end time
         assertEquals(3901000L, session.durationMillis)
         assertEquals(2, state.sessions.size)
     }
@@ -190,8 +190,8 @@ class SessionTrackingSignalProviderTest {
         val attributes = sut.enrich("signal1", "clientUser", mapOf("param1" to "value1"))
         assertEquals("2025-02-22", attributes[Acquisition.FirstSessionDate.paramName])
         assertNull(attributes[Retention.AverageSessionSeconds.paramName])
-        assertEquals("1", attributes[Retention.DistinctDaysUsed.paramName])
-        assertEquals("1", attributes[Retention.TotalSessionsCount.paramName])
+        assertEquals(1, attributes[Retention.DistinctDaysUsed.paramName])
+        assertEquals(1L, attributes[Retention.TotalSessionsCount.paramName])
         assertNull(attributes[Retention.PreviousSessionSeconds.paramName])
     }
 
@@ -208,10 +208,10 @@ class SessionTrackingSignalProviderTest {
 
         val attributes = sut.enrich("signal1", "clientUser", mapOf("param1" to "value1"))
         assertEquals("2025-02-22", attributes[Acquisition.FirstSessionDate.paramName])
-        assertEquals("3901", attributes[Retention.AverageSessionSeconds.paramName])
-        assertEquals("1", attributes[Retention.DistinctDaysUsed.paramName])
-        assertEquals("2", attributes[Retention.TotalSessionsCount.paramName])
-        assertEquals("3901.000", attributes[Retention.PreviousSessionSeconds.paramName])
+        assertEquals(3600, attributes[Retention.AverageSessionSeconds.paramName])
+        assertEquals(1, attributes[Retention.DistinctDaysUsed.paramName])
+        assertEquals(2L, attributes[Retention.TotalSessionsCount.paramName])
+        assertEquals(3600L, attributes[Retention.PreviousSessionSeconds.paramName])
     }
 
     @UiThreadTest
@@ -227,10 +227,10 @@ class SessionTrackingSignalProviderTest {
 
         val attributes = sut.enrich("signal1", "clientUser", mapOf("param1" to "value1"))
         assertEquals("2025-02-22", attributes[Acquisition.FirstSessionDate.paramName])
-        assertEquals("50400", attributes[Retention.AverageSessionSeconds.paramName])
-        assertEquals("2", attributes[Retention.DistinctDaysUsed.paramName])
-        assertEquals("2", attributes[Retention.TotalSessionsCount.paramName])
-        assertEquals("50400.000", attributes[Retention.PreviousSessionSeconds.paramName])
+        assertEquals(3600, attributes[Retention.AverageSessionSeconds.paramName])
+        assertEquals(2, attributes[Retention.DistinctDaysUsed.paramName])
+        assertEquals(2L, attributes[Retention.TotalSessionsCount.paramName])
+        assertEquals(3600L, attributes[Retention.PreviousSessionSeconds.paramName])
     }
 
     @UiThreadTest
@@ -242,18 +242,18 @@ class SessionTrackingSignalProviderTest {
         sut.handleOnForeground(parseDateString("2025-02-22T11:00:00.000Z"))
 
         sut.handleOnBackground(parseDateString("2025-02-22T12:00:00.000Z"))
-        sut.handleOnForeground(parseDateString("2025-02-23T01:00:00.000Z")) // 50400
+        sut.handleOnForeground(parseDateString("2025-02-23T01:00:00.000Z")) // 3600
 
         sut.handleOnBackground(parseDateString("2025-02-23T01:00:10.000Z"))
-        sut.handleOnForeground(parseDateString("2025-02-23T02:00:00.000Z")) // 3600
+        sut.handleOnForeground(parseDateString("2025-02-23T02:00:00.000Z")) // 10
 
 
         val attributes = sut.enrich("signal1", "clientUser", mapOf("param1" to "value1"))
         assertEquals("2025-02-22", attributes[Acquisition.FirstSessionDate.paramName])
-        assertEquals("27000", attributes[Retention.AverageSessionSeconds.paramName])
-        assertEquals("2", attributes[Retention.DistinctDaysUsed.paramName])
-        assertEquals("3", attributes[Retention.TotalSessionsCount.paramName])
-        assertEquals("3600.000", attributes[Retention.PreviousSessionSeconds.paramName])
+        assertEquals(1805, attributes[Retention.AverageSessionSeconds.paramName])
+        assertEquals(2, attributes[Retention.DistinctDaysUsed.paramName])
+        assertEquals(3L, attributes[Retention.TotalSessionsCount.paramName])
+        assertEquals(10L, attributes[Retention.PreviousSessionSeconds.paramName])
     }
 
     @UiThreadTest
@@ -311,8 +311,8 @@ class SessionTrackingSignalProviderTest {
         sut.handleOnForeground(now)
 
         val attributes = sut.enrichInternal("signal1", "clientUser", mapOf(), now)
-        assertEquals("6", attributes[Retention.DistinctDaysUsed.paramName])
-        assertEquals("3", attributes[Retention.DistinctDaysUsedLastMonth.paramName])
+        assertEquals(6, attributes[Retention.DistinctDaysUsed.paramName])
+        assertEquals(3, attributes[Retention.DistinctDaysUsedLastMonth.paramName])
     }
 
 
@@ -327,7 +327,7 @@ class SessionTrackingSignalProviderTest {
             prepareSutState(state)
         }
         val sut = SessionTrackingSignalProvider()
-        sut.register(appContext, TelemetryDeck(configuration = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536"), providers = emptyList()))
+        sut.register(appContext, TelemetryDeck(configuration = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536", "test"), providers = emptyList()))
         return sut
     }
 

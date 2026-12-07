@@ -115,8 +115,8 @@ class EnvironmentParameterProvider : TelemetryDeckProvider {
     override fun enrich(
         signalType: String,
         clientUser: String?,
-        additionalPayload: Map<String, String>
-    ): Map<String, String> {
+        additionalPayload: Map<String, Any>
+    ): Map<String, Any> {
         val signalPayload = additionalPayload.toMutableMap()
         for (item in metadata) {
             if (!signalPayload.containsKey(item.key)) {

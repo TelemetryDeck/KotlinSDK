@@ -5,6 +5,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.telemetrydeck.sdk.DateSerializer
+import com.telemetrydeck.sdk.ParameterMapSerializer
 import com.telemetrydeck.sdk.TelemetryDeckProvider
 import com.telemetrydeck.sdk.TelemetryDeckSignalProcessor
 import com.telemetrydeck.sdk.TelemetryStorage
@@ -87,7 +88,7 @@ class DurationSignalTrackerProvider : TelemetryDeckProvider, DefaultLifecycleObs
     }
 
     @Synchronized
-    fun startTracking(signalName: String, parameters: Map<String, String>, includeBackgroundTime: Boolean, now: Instant = Clock.System.now()) {
+    fun startTracking(signalName: String, parameters: Map<String, Any>, includeBackgroundTime: Boolean, now: Instant = Clock.System.now()) {
         val currentState = state ?: throw Exception("startTracking called before register")
         this.state = currentState.copy(
             signals = currentState.signals + (signalName to CachedData(
@@ -99,7 +100,7 @@ class DurationSignalTrackerProvider : TelemetryDeckProvider, DefaultLifecycleObs
     }
 
     @Synchronized
-    fun stopTracking(signalName: String, parameters: Map<String, String>, now: Instant = Clock.System.now()): Map<String, String>? {
+    fun stopTracking(signalName: String, parameters: Map<String, Any>, now: Instant = Clock.System.now()): Map<String, Any>? {
         val currentState = state ?: throw Exception("stopTracking called before register")
         val signalTracking = currentState.signals[signalName]
         if (signalTracking == null) {
@@ -113,14 +114,14 @@ class DurationSignalTrackerProvider : TelemetryDeckProvider, DefaultLifecycleObs
         val trackingDurationMs = (now - signalTracking.startTime).inWholeMilliseconds
         val trackingDurationSec = trackingDurationMs / 1000.0
 
-        val mergedParameters = mutableMapOf<String, String>()
+        val mergedParameters = mutableMapOf<String, Any>()
         for (param in signalTracking.parameters) {
             mergedParameters[param.key] = param.value
         }
         for (param in parameters) {
             mergedParameters[param.key] = param.value
         }
-        mergedParameters[Signal.DurationInSeconds.signalName] = "%.3f".format(trackingDurationSec)
+        mergedParameters[Signal.DurationInSeconds.signalName] = trackingDurationSec
 
        return mergedParameters
     }
@@ -139,7 +140,8 @@ class DurationSignalTrackerProvider : TelemetryDeckProvider, DefaultLifecycleObs
     data class CachedData(
         @Serializable(with = DateSerializer::class)
         val startTime: Instant,
-        val parameters: Map<String, String>,
+        @Serializable(with = ParameterMapSerializer::class)
+        val parameters: Map<String, Any>,
         val includeBackgroundTime: Boolean?
     )
 }

@@ -330,4 +330,44 @@ class PersistentSignalCacheTest {
 
         Assert.assertEquals(0, restored.count())
     }
+
+    @Test
+    fun typed_payload_survives_restore() = runTest(UnconfinedTestDispatcher()) {
+        val cacheDir = folder.newFolder()
+        val sut = PersistentSignalCache(cacheDir, null, ioDispatcher = UnconfinedTestDispatcher())
+        val signal = Signal(
+            UUID.randomUUID(),
+            "type",
+            "user",
+            mapOf("name" to "value", "count" to 3, "ratio" to 0.25, "enabled" to true, "tags" to listOf(1, 2))
+        )
+        sut.add(signal)
+
+        val restored = PersistentSignalCache(cacheDir, null, ioDispatcher = UnconfinedTestDispatcher())
+
+        val payload = restored.empty().single().payload
+        Assert.assertEquals(signal.payload, payload)
+        Assert.assertEquals(JsonPrimitive(3), payload["count"])
+        Assert.assertEquals(JsonPrimitive(0.25), payload["ratio"])
+        Assert.assertEquals(JsonPrimitive(true), payload["enabled"])
+        Assert.assertEquals(JsonArray(listOf(JsonPrimitive(1), JsonPrimitive(2))), payload["tags"])
+        Assert.assertEquals(JsonPrimitive("value"), payload["name"])
+    }
+
+    @Test
+    fun string_only_payload_from_earlier_version_is_restored() = runTest(UnconfinedTestDispatcher()) {
+        val cacheDir = folder.newFolder()
+        val cacheFile = File(cacheDir, "telemetrydeck.json")
+        cacheFile.writeText(
+            "[{\"receivedAt\":\"2025-01-15T09:30:00.000Z\",\"appID\":\"32cb6574-6732-4238-879f-582febeb6536\"," +
+                "\"clientUser\":\"clientUser\",\"sessionID\":null,\"type\":\"type\"," +
+                "\"payload\":{\"TelemetryDeck.Device.platform\":\"Android\",\"count\":\"3\"},\"isTestMode\":\"false\"}]"
+        )
+
+        val sut = PersistentSignalCache(cacheDir, null, ioDispatcher = UnconfinedTestDispatcher())
+
+        val payload = sut.empty().single().payload
+        Assert.assertEquals(JsonPrimitive("Android"), payload["TelemetryDeck.Device.platform"])
+        Assert.assertEquals(JsonPrimitive("3"), payload["count"])
+    }
 }

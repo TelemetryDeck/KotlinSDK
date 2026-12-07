@@ -47,6 +47,7 @@ class FailingLifecycleCallbackTest {
 
     private fun buildManager(): TelemetryDeck = TelemetryDeck.Builder()
         .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+        .namespace("test")
         .sendNewSessionBeganSignal(true)
         .signalCache(failingCache)
         .logger(recordingLogger)
@@ -71,7 +72,7 @@ class FailingLifecycleCallbackTest {
     @Test
     fun sessionApp_onStop_survives_failing_session_reset() {
         val processor = mockk<TelemetryDeckSignalProcessor>(relaxed = true)
-        every { processor.configuration } returns TelemetryManagerConfiguration(UUID.randomUUID())
+        every { processor.configuration } returns TelemetryManagerConfiguration(UUID.randomUUID(), "test")
         every { processor.debugLogger } returns recordingLogger
         every { processor.resetSession(any()) } answers { throw IllegalStateException("reset failed") }
         val sut = SessionAppProvider()

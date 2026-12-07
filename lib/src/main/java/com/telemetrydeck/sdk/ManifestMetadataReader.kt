@@ -5,6 +5,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.util.Log
 import androidx.core.content.pm.PackageInfoCompat
 import java.net.URL
 
@@ -16,6 +17,7 @@ internal data class ManifestMetadata(
 
 internal class ManifestMetadataReader {
     companion object {
+        private const val TAG = "TELEMETRYDECK"
 
         fun getConfigurationFromManifest(context: Context): ManifestMetadata? {
             // check if manifest configuration is available
@@ -64,7 +66,15 @@ internal class ManifestMetadataReader {
             bundle: Bundle
         ): TelemetryManagerConfiguration? {
             val appID = bundle.getString(TelemetryDeckManifestSettings.AppID.key) ?: return null
-            val config = TelemetryManagerConfiguration(appID)
+            val namespace = bundle.getString(TelemetryDeckManifestSettings.Namespace.key)
+            if (namespace == null) {
+                Log.e(
+                    TAG,
+                    "Missing TelemetryDeck namespace. Add <meta-data android:name=\"${TelemetryDeckManifestSettings.Namespace.key}\" android:value=\"<YOUR-NAMESPACE>\" /> to your application manifest."
+                )
+                return null
+            }
+            val config = TelemetryManagerConfiguration(appID, namespace)
 
             if (bundle.containsKey(TelemetryDeckManifestSettings.ShowDebugLogs.key)) {
                 config.showDebugLogs =

@@ -26,8 +26,8 @@ interface TelemetryDeckProvider {
     fun enrich(
         signalType: String,
         clientUser: String? = null,
-        additionalPayload: Map<String, String> = emptyMap()
-    ): Map<String, String> {
+        additionalPayload: Map<String, Any> = emptyMap()
+    ): Map<String, Any> {
         return additionalPayload
     }
 
