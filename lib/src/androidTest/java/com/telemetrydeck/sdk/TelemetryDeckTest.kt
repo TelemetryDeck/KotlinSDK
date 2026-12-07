@@ -424,6 +424,7 @@ class TelemetryDeckTest {
         return TelemetryDeck.Builder()
             .apiClientFactory(factory)
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
     }
 
     private fun startTelemetryDeck(builder: TelemetryDeck.Builder): SignalCache {
@@ -449,7 +450,7 @@ class MockApiFactory(private val client: TelemetryApiClient) : TelemetryApiClien
     override fun create(
         apiBaseURL: URL,
         showDebugLogs: Boolean,
-        namespace: String?,
+        namespace: String,
         logger: DebugLogger?
     ): TelemetryApiClient {
         return client

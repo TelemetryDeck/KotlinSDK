@@ -22,7 +22,7 @@ class TelemetryDeckTests {
     @Test
     fun telemetryDeck_applies_custom_salt() {
         val appID = "32CB6574-6732-4238-879F-582FEBEB6536"
-        val config = TelemetryManagerConfiguration(appID)
+        val config = TelemetryManagerConfiguration(appID, "test")
         config.salt = "my salt"
         val manager = TelemetryDeck.Builder().configuration(config).build(null)
         manager.signal("type", "clientUser", emptyMap())
@@ -36,7 +36,7 @@ class TelemetryDeckTests {
     @Test
     fun telemetryDeck_builder_set_configuration() {
         val appID = "32CB6574-6732-4238-879F-582FEBEB6536"
-        val config = TelemetryManagerConfiguration(appID)
+        val config = TelemetryManagerConfiguration(appID, "test")
         config.defaultUser = "user"
         config.salt = "salt"
 
@@ -57,7 +57,7 @@ class TelemetryDeckTests {
         val appID = "32CB6574-6732-4238-879F-582FEBEB6536"
         val sut = TelemetryDeck.Builder()
 
-        val result = sut.appID(appID).build(null)
+        val result = sut.appID(appID).namespace("test").build(null)
 
         Assert.assertEquals(UUID.fromString(appID), result.configuration.telemetryAppID)
         Assert.assertEquals(URL("https://nom.telemetrydeck.com"), result.configuration.apiBaseURL)
@@ -68,7 +68,7 @@ class TelemetryDeckTests {
     fun telemetryDeck_builder_set_baseURL_From_String() {
         val sut = TelemetryDeck.Builder()
         val result =
-            sut.appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            sut.appID("32CB6574-6732-4238-879F-582FEBEB6536").namespace("test")
                 .baseURL("https://telemetrydeck.com")
                 .build(null)
         Assert.assertEquals(URL("https://telemetrydeck.com"), result.configuration.apiBaseURL)
@@ -78,7 +78,7 @@ class TelemetryDeckTests {
     fun telemetryDeck_builder_set_baseURL_FromUrl() {
         val sut = TelemetryDeck.Builder()
         val result =
-            sut.appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            sut.appID("32CB6574-6732-4238-879F-582FEBEB6536").namespace("test")
                 .baseURL(URL("https://telemetrydeck.com"))
                 .build(null)
         Assert.assertEquals(URL("https://telemetrydeck.com"), result.configuration.apiBaseURL)
@@ -89,6 +89,7 @@ class TelemetryDeckTests {
         val sut = TelemetryDeck.Builder()
         val result = sut
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .testMode(true)
             .build(null)
         Assert.assertEquals(true, result.configuration.testMode)
@@ -99,6 +100,7 @@ class TelemetryDeckTests {
         val sut = TelemetryDeck.Builder()
         val result = sut
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .build(null)
         Assert.assertEquals(false, result.configuration.testMode)
     }
@@ -107,7 +109,7 @@ class TelemetryDeckTests {
     fun telemetryDeck_builder_set_defaultUser() {
         val sut = TelemetryDeck.Builder()
         val result =
-            sut.appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            sut.appID("32CB6574-6732-4238-879F-582FEBEB6536").namespace("test")
                 .defaultUser("Dear Person")
                 .build(null)
         Assert.assertEquals("Dear Person", result.configuration.defaultUser)
@@ -117,7 +119,7 @@ class TelemetryDeckTests {
     fun telemetryDeck_builder_set_salt() {
         val sut = TelemetryDeck.Builder()
         val result =
-            sut.appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            sut.appID("32CB6574-6732-4238-879F-582FEBEB6536").namespace("test")
                 .salt("salty")
                 .build(null)
         Assert.assertEquals("salty", result.configuration.salt)
@@ -139,6 +141,7 @@ class TelemetryDeckTests {
         val result =
             sut
                 .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+                .namespace("test")
                 .showDebugLogs(true)
                 .build(null)
         Assert.assertEquals(true, result.configuration.showDebugLogs)
@@ -149,6 +152,7 @@ class TelemetryDeckTests {
         val sut = TelemetryDeck.Builder()
         val result = sut
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .build(null)
         Assert.assertNotNull(result.logger)
         Assert.assertFalse(result.configuration.showDebugLogs)
@@ -159,6 +163,7 @@ class TelemetryDeckTests {
         val builder = TelemetryDeck.Builder()
         val sut = builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .defaultUser("user1")
             .build(null)
         sut.newDefaultUser("user2")
@@ -170,6 +175,7 @@ class TelemetryDeckTests {
         val builder = TelemetryDeck.Builder()
         val sut = builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .testMode(true)
             .build(null)
         sut.signal("type")
@@ -182,6 +188,7 @@ class TelemetryDeckTests {
         val builder = TelemetryDeck.Builder()
         val sut = builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .testMode(false)
             .build(null)
         sut.signal("type")
@@ -194,6 +201,7 @@ class TelemetryDeckTests {
         val builder = TelemetryDeck.Builder()
         val sut = builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .build(null)
         sut.acquiredUser("channel 1")
 
@@ -209,6 +217,7 @@ class TelemetryDeckTests {
         val builder = TelemetryDeck.Builder()
         val sut = builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .build(null)
         sut.leadStarted("lead 1")
 
@@ -224,6 +233,7 @@ class TelemetryDeckTests {
         val builder = TelemetryDeck.Builder()
         val sut = builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .build(null)
         sut.leadConverted("lead 1")
 
@@ -239,6 +249,7 @@ class TelemetryDeckTests {
         val builder = TelemetryDeck.Builder()
         val sut = builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .build(null)
         sut.coreFeatureUsed("feature 1")
 
@@ -256,6 +267,7 @@ class TelemetryDeckTests {
         val builder = TelemetryDeck.Builder()
         val sut = builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .build(null)
         sut.onboardingCompleted()
 
@@ -270,6 +282,7 @@ class TelemetryDeckTests {
         val builder = TelemetryDeck.Builder()
         val sut = builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .build(null)
         sut.paywallShown("trial_ended")
 
@@ -288,6 +301,7 @@ class TelemetryDeckTests {
         val builder = TelemetryDeck.Builder()
         val sut = builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .addProvider(TestTelemetryDeckProvider())
             .build(null)
         sut.signal("type")
@@ -304,6 +318,7 @@ class TelemetryDeckTests {
         val builder = TelemetryDeck.Builder()
         builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .addProvider(provider)
             .build(null)
 
@@ -312,7 +327,7 @@ class TelemetryDeckTests {
 
     @Test
     fun telemetryDeck_navigate_source_destination_sets_default_parameters() {
-        val config = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536")
+        val config = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536", "test")
         val manager = TelemetryDeck.Builder().configuration(config).build(null)
 
         manager.navigate("source", "destination")
@@ -346,7 +361,7 @@ class TelemetryDeckTests {
 
     @Test
     fun telemetryDeck_navigate_source_destination_sets_clientUser() {
-        val config = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536")
+        val config = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536", "test")
         config.defaultUser = "user"
         val manager = TelemetryDeck.Builder().configuration(config).build(null)
 
@@ -365,7 +380,7 @@ class TelemetryDeckTests {
 
     @Test
     fun telemetryDeck_navigate_source_destination_uses_default_user() {
-        val config = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536")
+        val config = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536", "test")
         config.defaultUser = "clientUser"
         val manager = TelemetryDeck.Builder().configuration(config).build(null)
 
@@ -384,7 +399,7 @@ class TelemetryDeckTests {
 
     @Test
     fun telemetryDeck_navigate_destination_no_previous_source() {
-        val config = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536")
+        val config = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536", "test")
         val manager = TelemetryDeck.Builder().configuration(config).build(null)
 
         manager.navigate("destination")
@@ -418,7 +433,7 @@ class TelemetryDeckTests {
 
     @Test
     fun telemetryDeck_navigate_destination_uses_previous_destination_as_source() {
-        val config = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536")
+        val config = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536", "test")
         val manager = TelemetryDeck.Builder().configuration(config).build(null)
 
         manager.navigate("destination1")
@@ -453,7 +468,7 @@ class TelemetryDeckTests {
 
     @Test
     fun telemetryDeck_signal_with_floatValue() {
-        val config = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536")
+        val config = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536", "test")
         val manager = TelemetryDeck.Builder().configuration(config).build(null)
 
         manager.signal("test", floatValue = 1.0)
@@ -473,6 +488,7 @@ class TelemetryDeckTests {
         val builder = TelemetryDeck.Builder()
         val telemetryDeck = builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .identityProvider(TestIdentityProvider())
             .build(null)
 
@@ -484,7 +500,7 @@ class TelemetryDeckTests {
 
     @Test
     fun telemetryDeck_supports_default_parameter_provider() {
-        val config = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536")
+        val config = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536", "test")
         val manager = TelemetryDeck.Builder().addProvider(DefaultParameterProvider(mapOf("param1" to "value1"))).configuration(config).build(null)
 
         manager.signal("test")
@@ -501,7 +517,7 @@ class TelemetryDeckTests {
 
     @Test
     fun telemetryDeck_default_prefix_provider() {
-        val config = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536")
+        val config = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536", "test")
         val manager = TelemetryDeck.Builder().addProvider(DefaultPrefixProvider("SignalPrefix.", "ParamPrefix.")).configuration(config).build(null)
 
         manager.signal("test", mapOf("param1" to "value1"), floatValue = 1.0)
@@ -521,6 +537,7 @@ class TelemetryDeckTests {
         val builder = TelemetryDeck.Builder()
         val sut = builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .build(null)
         sut.referralSent()
 
@@ -539,6 +556,7 @@ class TelemetryDeckTests {
         val builder = TelemetryDeck.Builder()
         val sut = builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .build(null)
         sut.referralSent(receiversCount = 5)
 
@@ -557,6 +575,7 @@ class TelemetryDeckTests {
         val builder = TelemetryDeck.Builder()
         val sut = builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .build(null)
         sut.referralSent(kind = "email")
 
@@ -575,6 +594,7 @@ class TelemetryDeckTests {
         val builder = TelemetryDeck.Builder()
         val sut = builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .build(null)
         sut.userRatingSubmitted(rating = 8)
 
@@ -593,6 +613,7 @@ class TelemetryDeckTests {
         val builder = TelemetryDeck.Builder()
         val sut = builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .build(null)
         sut.userRatingSubmitted(rating = 9, comment = "Great app!")
 
@@ -615,6 +636,7 @@ class TelemetryDeckTests {
         val builder = TelemetryDeck.Builder()
         val sut = builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .build(null)
         sut.userRatingSubmitted(rating = -1)
 
@@ -628,6 +650,7 @@ class TelemetryDeckTests {
         val builder = TelemetryDeck.Builder()
         val sut = builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .build(null)
         sut.userRatingSubmitted(rating = 11)
 
@@ -641,6 +664,7 @@ class TelemetryDeckTests {
         val builder = TelemetryDeck.Builder()
         val sut = builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .build(null)
         sut.userRatingSubmitted(rating = 0)
         sut.userRatingSubmitted(rating = 10)
@@ -657,6 +681,7 @@ class TelemetryDeckTests {
     fun telemetryDeck_provider_failing_in_enrich_keeps_other_enrichment() {
         val manager = TelemetryDeck.Builder()
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .addProvider(DefaultParameterProvider(mapOf("param1" to "value1")))
             .addProvider(FailingTelemetryDeckProvider(failInEnrich = true))
             .addProvider(DefaultParameterProvider(mapOf("param2" to "value2")))
@@ -676,6 +701,7 @@ class TelemetryDeckTests {
     fun telemetryDeck_provider_throwing_error_in_enrich_keeps_signal() {
         val manager = TelemetryDeck.Builder()
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .addProvider(FailingTelemetryDeckProvider(failInEnrich = true, failure = ::NotImplementedError))
             .addProvider(DefaultParameterProvider(mapOf("param1" to "value1")))
             .build(null)
@@ -693,6 +719,7 @@ class TelemetryDeckTests {
     fun telemetryDeck_provider_failing_in_transform_keeps_signal() {
         val manager = TelemetryDeck.Builder()
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .addProvider(FailingTelemetryDeckProvider(failInTransform = true))
             .addProvider(DefaultPrefixProvider("SignalPrefix.", "ParamPrefix."))
             .build(null)
@@ -708,6 +735,7 @@ class TelemetryDeckTests {
     fun telemetryDeck_provider_failing_in_register_does_not_prevent_build() {
         val manager = TelemetryDeck.Builder()
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .addProvider(FailingTelemetryDeckProvider(failInRegister = true))
             .build(null)
 
@@ -720,6 +748,7 @@ class TelemetryDeckTests {
     fun telemetryDeck_failing_identity_provider_keeps_signal() {
         val manager = TelemetryDeck.Builder()
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .identityProvider(object : TelemetryDeckIdentityProvider by TestIdentityProvider() {
                 override fun calculateIdentity(signalClientUser: String?, configurationDefaultUser: String?): String {
                     throw IllegalStateException("identity failure")
@@ -745,6 +774,7 @@ class TelemetryDeckTests {
         }
         val manager = TelemetryDeck.Builder()
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .sessionProvider(failingSession)
             .build(null)
 
@@ -754,6 +784,67 @@ class TelemetryDeckTests {
         val signals = manager.cache?.empty()
         Assert.assertEquals(1, signals?.size)
         Assert.assertNull(signals?.first()?.sessionID)
+    }
+
+    @Test
+    fun telemetryDeck_builder_requires_namespace() {
+        val error = Assert.assertThrows(Exception::class.java) {
+            TelemetryDeck.Builder()
+                .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+                .build(null)
+        }
+        Assert.assertEquals("Namespace must be set.", error.message)
+    }
+
+    @Test
+    fun telemetryDeck_builder_rejects_invalid_namespaces() {
+        val expectedErrors = mapOf(
+            "" to "namespace must not be empty.",
+            "   " to "namespace must not be empty.",
+            "acme corp" to "namespace may only contain letters A-Z and a-z, digits, '.', '_' and '-'.",
+            "acme/corp" to "namespace may only contain letters A-Z and a-z, digits, '.', '_' and '-'.",
+            "café" to "namespace may only contain letters A-Z and a-z, digits, '.', '_' and '-'.",
+            "w" to "namespace \"w\" is reserved by TelemetryDeck. Choose a different namespace.",
+        )
+        for ((namespace, message) in expectedErrors) {
+            val fromAppID = Assert.assertThrows(IllegalArgumentException::class.java) {
+                TelemetryDeck.Builder()
+                    .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+                    .namespace(namespace)
+                    .build(null)
+            }
+            Assert.assertEquals(message, fromAppID.message)
+
+            val fromConfiguration = Assert.assertThrows(IllegalArgumentException::class.java) {
+                TelemetryDeck.Builder()
+                    .configuration(TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536", namespace))
+                    .build(null)
+            }
+            Assert.assertEquals(message, fromConfiguration.message)
+        }
+    }
+
+    @Test
+    fun telemetryDeck_builder_accepts_valid_namespaces() {
+        for (namespace in listOf("eu.headbright", "acme", "Acme-Corp_2", "ww", "W")) {
+            val result = TelemetryDeck.Builder()
+                .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+                .namespace(namespace)
+                .build(null)
+            Assert.assertEquals(namespace, result.configuration.namespace)
+        }
+    }
+
+    @Test
+    fun telemetryDeck_builder_namespace_overrides_configuration() {
+        val config = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536", "w")
+
+        val result = TelemetryDeck.Builder()
+            .configuration(config)
+            .namespace("acme")
+            .build(null)
+
+        Assert.assertEquals("acme", result.configuration.namespace)
     }
 
     private fun hashString(input: String, algorithm: String = "SHA-256"): String {

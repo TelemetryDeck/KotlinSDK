@@ -27,6 +27,7 @@ class SessionTrackingConcurrencyTest {
     fun enrich_survives_concurrent_foreground_and_background_transitions() = runBlocking {
         val manager = TelemetryDeck.Builder()
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .build(RuntimeEnvironment.getApplication())
         val sut = manager.sessionManager as SessionTrackingSignalProvider
         sut.handleOnForeground()

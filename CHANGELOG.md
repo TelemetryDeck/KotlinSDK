@@ -1,5 +1,31 @@
 # Changelog
 
+## 7.4.0
+
+### Before You Upgrade
+
+**Version 7.4.0 contains breaking changes.** Please read the migration notes below before updating.
+
+### Breaking Changes
+
+Events are now sent to our v3 ingest endpoint. Custom implementations of `TelemetryApiClient` will have to adopt the new payload signature see https://docs.telemetrydeck.com/ingest/v3/.
+
+With this change, the `namespace` parameter becomes required and will be validated client side before submitting events. `TelemetryDeck.Builder.build()` will throw if namespace is not set. If you're configuring the SDK via `AndroidManifest.xml`, the `com.telemetrydeck.namespace` metadata key is now mandatory.
+
+
+```kotlin
+TelemetryDeck.Builder()
+    .appID("<YOUR-APP-ID>")
+    .namespace("<YOUR-NAMESPACE>")
+
+TelemetryManagerConfiguration("<YOUR-APP-ID>", "<YOUR-NAMESPACE>")
+```
+
+```xml
+<meta-data android:name="com.telemetrydeck.namespace"
+    android:value="<YOUR-NAMESPACE>" />
+```
+
 ## 7.3.1
 
 - Fix `Accessibility.isReduceMotionEnabled` parameter may be missing.

@@ -880,7 +880,10 @@ class TelemetryDeck(
             this.logger = debugLogger
         }
 
-        fun namespace(namespace: String?) = apply {
+        /**
+         * Set the TelemetryDeck namespace of your organization.
+         */
+        fun namespace(namespace: String) = apply {
             this.namespace = namespace
         }
 
@@ -889,12 +892,19 @@ class TelemetryDeck(
             val appID = this.appID
             // check if configuration is already set or create a new instance using appID
             val initConfiguration = config == null
+            val namespace = this.namespace
             if (config == null) {
                 if (appID == null) {
                     throw Exception("AppID must be set.")
                 }
-                config = TelemetryManagerConfiguration(appID)
+                if (namespace == null) {
+                    throw Exception("Namespace must be set.")
+                }
+                config = TelemetryManagerConfiguration(appID, namespace)
+            } else if (namespace != null) {
+                config.namespace = namespace
             }
+            config.validate()
 
             // check if providers have been provided or use a default list
             var providers = this.providers
@@ -933,10 +943,6 @@ class TelemetryDeck(
             val showDebugLogs = this.showDebugLogs
             if (showDebugLogs != null) {
                 config.showDebugLogs = showDebugLogs
-            }
-            val namespace = this.namespace
-            if (!namespace.isNullOrBlank()) {
-                config.namespace = namespace
             }
 
             val logger: DebugLogger = this.logger ?: TelemetryManagerDebugLogger
@@ -1004,7 +1010,7 @@ class TelemetryDeck(
 
             // start signal broadcast
             broadcaster.start()
-            
+
             return manager
         }
     }

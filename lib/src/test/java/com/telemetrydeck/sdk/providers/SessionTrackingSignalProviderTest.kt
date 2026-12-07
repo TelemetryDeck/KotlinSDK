@@ -18,6 +18,7 @@ class SessionTrackingSignalProviderTest {
         val context = RuntimeEnvironment.getApplication()
         val manager = TelemetryDeck.Builder()
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .sendNewSessionBeganSignal(true)
             .build(context)
 
@@ -36,6 +37,7 @@ class SessionTrackingSignalProviderTest {
         val context = RuntimeEnvironment.getApplication()
         val manager = TelemetryDeck.Builder()
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .sendNewSessionBeganSignal(true)
             .build(context)
 
@@ -60,6 +62,7 @@ class SessionTrackingSignalProviderTest {
         val context = RuntimeEnvironment.getApplication()
         val manager = TelemetryDeck.Builder()
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
             .sendNewSessionBeganSignal(false)
             .build(context)
 

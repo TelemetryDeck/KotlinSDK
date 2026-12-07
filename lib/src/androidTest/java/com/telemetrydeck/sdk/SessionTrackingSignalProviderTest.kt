@@ -327,7 +327,7 @@ class SessionTrackingSignalProviderTest {
             prepareSutState(state)
         }
         val sut = SessionTrackingSignalProvider()
-        sut.register(appContext, TelemetryDeck(configuration = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536"), providers = emptyList()))
+        sut.register(appContext, TelemetryDeck(configuration = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536", "test"), providers = emptyList()))
         return sut
     }
 

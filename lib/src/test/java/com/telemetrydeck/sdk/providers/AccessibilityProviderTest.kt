@@ -29,7 +29,7 @@ class AccessibilityProviderTest {
     private fun createSut(): AccessibilityProvider {
         val sut = AccessibilityProvider()
         val manager = TelemetryDeck(
-            configuration = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536"),
+            configuration = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536", "test"),
             providers = emptyList()
         )
         manager.logger = recordingLogger

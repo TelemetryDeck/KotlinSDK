@@ -68,8 +68,7 @@ app's `AndroidManifest.xml`
 
 ### Using the application manifest
 
-A quick way to start is by adding your App ID to the `application` section of the app's
-`AndroidManifest.xml`:
+A quick way to start is by extending your `AndroidManifest.xml`:
 
 ```xml
 
@@ -79,10 +78,14 @@ A quick way to start is by adding your App ID to the `application` section of th
     <meta-data android:name="com.telemetrydeck.appID"
         android:value="<YOUR-APP-ID>" />
 
+    <meta-data android:name="com.telemetrydeck.namespace"
+        android:value="<YOUR-NAMESPACE>" />
+
 </application>
 ```
 
-Replace `<YOUR-APP-ID>` with your TelemetryDeck App ID.
+Replace `<YOUR-APP-ID>` with your TelemetryDeck App ID and `<YOUR-NAMESPACE>` with the namespace of
+your organization.
 
 In addition, the following optional properties are supported:
 
@@ -94,7 +97,7 @@ In addition, the following optional properties are supported:
 
 ### Programmatic Usage
 
-For greater control you can set up and configure `TelemetryDeck` using the provided builder:
+Recommended for greater control, you can set up and configure `TelemetryDeck` using the provided builder:
 
 ```kotlin
 val builder = TelemetryDeck.Builder()

@@ -25,7 +25,7 @@ class DurationSignalTrackerProviderTest {
     private fun createSut(): DurationSignalTrackerProvider {
         val appContext = ApplicationProvider.getApplicationContext<Application>()
         val sut = DurationSignalTrackerProvider()
-        sut.register(appContext, TelemetryDeck(configuration = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536"), providers = emptyList()))
+        sut.register(appContext, TelemetryDeck(configuration = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536", "test"), providers = emptyList()))
         return sut
     }
 

@@ -22,7 +22,7 @@ import java.net.URL
 internal class TelemetryClient(
     private val apiBaseURL: URL,
     private val showDebugLogs: Boolean,
-    private val namespace: String?,
+    private val namespace: String,
     private val debugLogger: DebugLogger?
 ) : TelemetryApiClient {
     private val client: HttpClient = HttpClient(OkHttp) {
@@ -50,23 +50,14 @@ internal class TelemetryClient(
         signals: List<Signal>
     ) {
         val response = client.post(getServiceUrl()) {
-            setBody(signals)
+            setBody(signals.map { it.toIngestFields() })
         }
         println(response.status)
         client.close()
     }
 
     override fun getServiceUrl(): URL {
-        val baseUri = apiBaseURL.toURI()
-        val serviceUri = if (!namespace.isNullOrBlank()) {
-            val uri = baseUri.resolve("/v2/namespace/$namespace/")
-            uri.normalize()
-            uri
-        } else {
-            val uri = baseUri.resolve("/v2/")
-            uri.normalize()
-            uri
-        }
-        return serviceUri.toURL()
+        val base = apiBaseURL.toString().let { if (it.endsWith("/")) it else "$it/" }
+        return URL("${base}v3/$namespace/")
     }
 }
