@@ -6,6 +6,16 @@
 
 **Version 7.4.0 contains breaking changes.** Please read the migration notes below before updating.
 
+### What's new 
+
+This version adds support  for hear beats: 
+
+```kotlin
+TelemetryDeck.startHeartbeatEvents(HeartbeatFrequency.MINUTE)
+
+TelemetryDeck.stopHeartbeatEvents()
+```
+
 ### Breaking Changes
 
 #### Namespace 
