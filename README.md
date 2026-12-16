@@ -378,6 +378,10 @@ It's the period when the app is in the foreground and interacting with the user.
 A session typically begins when the user opens the app or resumes interaction after a period of
 inactivity.
 
+The SDK starts a session when `TelemetryDeck.start()` runs, so every signal carries a session. If the
+app went to the background no more than 5 minutes earlier, the previous session is resumed instead.
+Returning to the foreground after more than 5 minutes in the background starts a new session.
+
 Note: If `sendNewSessionBeganSignal` is set to `true`, the `TelemetryDeck.Session.started` is send
 for every start of a new session.
 
@@ -418,7 +422,7 @@ Session IDs are UUIDs which the SDK would generate automatically but you can pro
 follows:
 
 * Retrieve the current session ID using `TelemetryDeck.sessionID`. If the value is `null`, the
-  session manager is disabled or no session has been started yet.
+  session manager is disabled or the SDK has not been started.
 
 * Start/end a session on demand by calling `TelemetryDeck.newSession()` and optionally passing a
   custom sessionID.
@@ -442,7 +446,8 @@ val builder = TelemetryDeck.Builder()
 ```
 
 * You can provide your own logic for session tracking by adopting
-  `TelemetryDeckSessionManagerProvider` and setting it as the session manager.
+  `TelemetryDeckSessionManagerProvider` and setting it as the session manager. Your implementation
+  must start or resume a session in `register()`.
 
 ## In-memory-only mode (no local storage)
 

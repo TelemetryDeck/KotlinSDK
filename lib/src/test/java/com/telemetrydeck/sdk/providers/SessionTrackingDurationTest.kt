@@ -25,14 +25,18 @@ class SessionTrackingDurationTest {
 
     private val storage = InMemoryStorage()
 
-    private fun createSut(): SessionTrackingSignalProvider {
+    private fun createSut(clock: Clock): SessionTrackingSignalProvider {
         val manager = TelemetryDeck.Builder()
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
             .namespace("test")
             .storage(storage)
+            .sessionProvider(SessionTrackingSignalProvider(clock))
             .build(RuntimeEnvironment.getApplication())
         return manager.sessionManager as SessionTrackingSignalProvider
     }
+
+    private fun createSut(launchedAt: String): SessionTrackingSignalProvider =
+        createSut(TestClock(Instant.parse(launchedAt)))
 
     private fun SessionTrackingSignalProvider.metadata(now: String): Map<String, Any> =
         enrichInternal("signal", null, emptyMap(), Instant.parse(now))
@@ -42,7 +46,7 @@ class SessionTrackingDurationTest {
 
     @Test
     fun first_session_reports_neither_previous_nor_average() {
-        val sut = createSut()
+        val sut = createSut("2025-02-24T10:00:00Z")
         sut.handleOnForeground(Instant.parse("2025-02-24T10:00:00Z"))
 
         var attributes = sut.metadata("2025-02-24T10:30:00Z")
@@ -60,11 +64,11 @@ class SessionTrackingDurationTest {
 
     @Test
     fun duration_persisted_on_background_is_restored_by_a_new_process() {
-        val first = createSut()
+        val first = createSut("2025-02-24T10:00:00Z")
         first.handleOnForeground(Instant.parse("2025-02-24T10:00:00Z"))
         first.handleOnBackground(Instant.parse("2025-02-24T10:10:00Z"))
 
-        val second = createSut()
+        val second = createSut("2025-02-24T12:00:00Z")
         second.handleOnForeground(Instant.parse("2025-02-24T12:00:00Z"))
 
         val attributes = second.metadata("2025-02-24T12:00:01Z")
@@ -75,11 +79,13 @@ class SessionTrackingDurationTest {
 
     @Test
     fun explicit_new_session_in_the_foreground_includes_the_running_foreground_time() {
-        val sut = createSut()
+        val clock = TestClock(Instant.parse("2025-02-24T10:00:00Z"))
+        val sut = createSut(clock)
         sut.handleOnForeground(Instant.parse("2025-02-24T10:00:00Z"))
         sut.handleOnBackground(Instant.parse("2025-02-24T10:01:00Z"))
         sut.handleOnForeground(Instant.parse("2025-02-24T10:02:00Z"))
-        sut.startSession(UUID.randomUUID(), Instant.parse("2025-02-24T10:08:00Z"))
+        clock.now = Instant.parse("2025-02-24T10:08:00Z")
+        sut.startNewSession(UUID.randomUUID())
 
         var attributes = sut.metadata("2025-02-24T10:08:01Z")
         assertEquals(420L, attributes[Retention.PreviousSessionSeconds.paramName])
@@ -95,10 +101,12 @@ class SessionTrackingDurationTest {
 
     @Test
     fun explicit_new_session_in_the_background_keeps_the_persisted_duration() {
-        val sut = createSut()
+        val clock = TestClock(Instant.parse("2025-02-24T10:00:00Z"))
+        val sut = createSut(clock)
         sut.handleOnForeground(Instant.parse("2025-02-24T10:00:00Z"))
         sut.handleOnBackground(Instant.parse("2025-02-24T10:01:00Z"))
-        sut.startSession(UUID.randomUUID(), Instant.parse("2025-02-24T10:03:00Z"))
+        clock.now = Instant.parse("2025-02-24T10:03:00Z")
+        sut.startNewSession(UUID.randomUUID())
         sut.handleOnForeground(Instant.parse("2025-02-24T10:04:00Z"))
 
         val attributes = sut.metadata("2025-02-24T10:05:00Z")
@@ -108,11 +116,11 @@ class SessionTrackingDurationTest {
 
     @Test
     fun stop_followed_by_start_includes_the_foreground_time_up_to_stop() {
-        val first = createSut()
+        val first = createSut("2025-02-24T10:00:00Z")
         first.handleOnForeground(Instant.parse("2025-02-24T10:00:00Z"))
         first.handleOnStop(Instant.parse("2025-02-24T10:15:00Z"))
 
-        val second = createSut()
+        val second = createSut("2025-02-24T10:15:01Z")
         second.handleOnForeground(Instant.parse("2025-02-24T10:15:01Z"))
 
         val attributes = second.metadata("2025-02-24T10:15:02Z")
@@ -122,7 +130,7 @@ class SessionTrackingDurationTest {
 
     @Test
     fun stop_off_the_main_thread_saves_the_foreground_time() {
-        val sut = createSut()
+        val sut = createSut(Clock.System)
         sut.handleOnForeground(Clock.System.now() - 10.minutes)
 
         val worker = Thread { sut.stop() }
@@ -134,10 +142,10 @@ class SessionTrackingDurationTest {
 
     @Test
     fun foreground_time_is_lost_when_the_process_dies_in_the_foreground() {
-        val first = createSut()
+        val first = createSut("2025-02-24T10:00:00Z")
         first.handleOnForeground(Instant.parse("2025-02-24T10:00:00Z"))
 
-        val second = createSut()
+        val second = createSut("2025-02-24T10:30:00Z")
         second.handleOnForeground(Instant.parse("2025-02-24T10:30:00Z"))
 
         val state = readState()
@@ -148,7 +156,7 @@ class SessionTrackingDurationTest {
 
     @Test
     fun clock_moving_backwards_adds_no_foreground_time() {
-        val sut = createSut()
+        val sut = createSut("2025-02-24T10:00:00Z")
         sut.handleOnForeground(Instant.parse("2025-02-24T10:00:00Z"))
         sut.handleOnBackground(Instant.parse("2025-02-24T09:59:00Z"))
 
@@ -157,7 +165,7 @@ class SessionTrackingDurationTest {
 
     @Test
     fun session_rotates_only_after_more_than_5_minutes_in_the_background() {
-        val sut = createSut()
+        val sut = createSut("2025-02-24T10:00:00Z")
         sut.handleOnForeground(Instant.parse("2025-02-24T10:00:00Z"))
         sut.handleOnBackground(Instant.parse("2025-02-24T10:05:00Z"))
         sut.handleOnForeground(Instant.parse("2025-02-24T10:10:00Z"))
@@ -176,7 +184,7 @@ class SessionTrackingDurationTest {
 
     @Test
     fun average_covers_all_completed_sessions_and_previous_the_latest_one() {
-        val sut = createSut()
+        val sut = createSut("2025-02-24T10:00:00Z")
         sut.handleOnForeground(Instant.parse("2025-02-24T10:00:00Z"))
         sut.handleOnBackground(Instant.parse("2025-02-24T10:01:00Z"))
         sut.handleOnForeground(Instant.parse("2025-02-24T11:00:00Z"))
@@ -213,7 +221,7 @@ class SessionTrackingDurationTest {
             }
             """.trimIndent()
         )
-        val sut = createSut()
+        val sut = createSut("2025-02-24T10:00:00Z")
         sut.handleOnForeground(Instant.parse("2025-02-24T10:00:00Z"))
 
         val state = readState()
@@ -233,7 +241,7 @@ class SessionTrackingDurationTest {
 
     @Test
     fun long_gap_between_sessions_is_not_counted() {
-        val sut = createSut()
+        val sut = createSut("2025-02-24T10:00:00Z")
         sut.handleOnForeground(Instant.parse("2025-02-24T10:00:00Z"))
         sut.handleOnBackground(Instant.parse("2025-02-24T10:02:00Z"))
         sut.handleOnForeground(Instant.parse("2025-02-25T10:00:00Z"))
@@ -245,7 +253,7 @@ class SessionTrackingDurationTest {
 
     @Test
     fun background_time_within_a_session_is_excluded() {
-        val sut = createSut()
+        val sut = createSut("2025-02-24T10:00:00Z")
         sut.handleOnForeground(Instant.parse("2025-02-24T10:00:00Z"))
         sut.handleOnBackground(Instant.parse("2025-02-24T10:01:00Z"))
         sut.handleOnForeground(Instant.parse("2025-02-24T10:03:00Z"))

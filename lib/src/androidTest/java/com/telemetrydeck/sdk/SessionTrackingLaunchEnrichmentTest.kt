@@ -23,9 +23,8 @@ import java.io.File
  * registered, resulting in a launch signal with missing device/SDK/calendar parameters and
  * sometimes a duplicate signal.
  *
- * The fix registers sessionManager LAST inside installProviders(), and removes the explicit
- * handleOnForeground() call from SessionTrackingSignalProvider.register() — the lifecycle
- * observer's onStart is the sole trigger.
+ * The session manager starts the session in register() and the signals it sends there are
+ * enriched only once every provider has been registered.
  *
  * This test runs on a real device so ProcessLifecycleOwner transitions naturally when an Activity
  * is resumed, without any reflection hacks.

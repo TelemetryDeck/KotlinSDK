@@ -31,14 +31,21 @@ class SessionTrackingDayHelperTest {
         return File(context.filesDir, "telemetrydeckstracking")
     }
 
-    private fun createSut(): SessionTrackingSignalProvider {
+    private fun createSut(
+        launchedAt: Instant,
+        state: SessionTrackingSignalProvider.TrackingState? = null
+    ): SessionTrackingSignalProvider {
         val file = stateFile()
         if (file.exists()) {
             file.delete()
         }
+        if (state != null) {
+            prepareState(state)
+        }
         val manager = TelemetryDeck.Builder()
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
             .namespace("test")
+            .sessionProvider(SessionTrackingSignalProvider(TestClock(launchedAt)))
             .build(RuntimeEnvironment.getApplication())
         return manager.sessionManager as SessionTrackingSignalProvider
     }
@@ -70,7 +77,7 @@ class SessionTrackingDayHelperTest {
                     referenceFormat.timeZone = TimeZone.getTimeZone("UTC")
                     val expected = referenceFormat.format(Date(instant.toEpochMilliseconds()))
 
-                    val sut = createSut()
+                    val sut = createSut(instant)
                     sut.handleOnForeground(instant)
 
                     val distinctDays = readDistinctDays()
@@ -91,15 +98,15 @@ class SessionTrackingDayHelperTest {
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
 
-            val sut = createSut()
-            prepareState(
+            // restores the fixture below and adds today (2025-01-15) as a fourth, valid entry
+            val sut = createSut(
+                Instant.parse("2025-01-15T00:00:00.000Z"),
                 SessionTrackingSignalProvider.TrackingState(
                     sessions = emptyList(),
                     distinctDays = listOf("2025-01-10", "not-a-valid-day", "2025-01-11"),
                     lifetimeSessionsCount = 2,
                 )
             )
-            // restores the fixture above and adds today (2025-01-15) as a fourth, valid entry
             sut.handleOnForeground(Instant.parse("2025-01-15T00:00:00.000Z"))
 
             val attributes = sut.enrichInternal(
@@ -124,8 +131,8 @@ class SessionTrackingDayHelperTest {
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("Pacific/Kiritimati"))
 
-            val sut = createSut()
             val now = Instant.parse("2025-01-15T12:00:00.000Z")
+            val sut = createSut(now)
             sut.handleOnForeground(now)
 
             val attributes = sut.enrichInternal("signal1", "clientUser", emptyMap(), now)
@@ -143,13 +150,14 @@ class SessionTrackingDayHelperTest {
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("Pacific/Pago_Pago"))
 
+            val now = Instant.parse("2025-01-15T05:00:00.000Z")
             val manager = TelemetryDeck.Builder()
                 .appID("32CB6574-6732-4238-879F-582FEBEB6536")
                 .namespace("test")
                 .storage(InMemoryStorage())
+                .sessionProvider(SessionTrackingSignalProvider(TestClock(now)))
                 .build(RuntimeEnvironment.getApplication())
             val sut = manager.sessionManager as SessionTrackingSignalProvider
-            val now = Instant.parse("2025-01-15T05:00:00.000Z")
             sut.handleOnForeground(now)
 
             val attributes = sut.enrichInternal("signal1", "clientUser", emptyMap(), now)
@@ -170,15 +178,15 @@ class SessionTrackingDayHelperTest {
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("Pacific/Pago_Pago"))
 
-            val sut = createSut()
-            prepareState(
+            val now = Instant.parse("2025-03-17T05:00:00.000Z")
+            val sut = createSut(
+                now,
                 SessionTrackingSignalProvider.TrackingState(
                     sessions = emptyList(),
                     distinctDays = listOf("2025-02-15"),
                     lifetimeSessionsCount = 1,
                 )
             )
-            val now = Instant.parse("2025-03-17T05:00:00.000Z")
             sut.handleOnForeground(now)
 
             val attributes = sut.enrichInternal("signal1", "clientUser", emptyMap(), now)

@@ -134,7 +134,7 @@ class InMemoryModeTest {
             .appID(appID)
             .namespace("test")
             .inMemoryOnly(true)
-            .build(null)
+            .buildDiscardingLaunchSignals(null)
 
         manager.signal("first.event")
         manager.signal("second.event")

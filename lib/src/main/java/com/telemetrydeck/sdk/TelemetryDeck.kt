@@ -282,14 +282,23 @@ class TelemetryDeck(
         skipsReservedPrefixValidation: Boolean
     ) {
         SignalValidation.validate(signalName, params, skipsReservedPrefixValidation, logger)
-        cache?.add(
-            createSignal(
-                signalType = signalName,
-                clientUser = customUserID,
-                additionalPayload = params,
-                floatValue = floatValue
+        val addSignal: () -> Unit = {
+            cache?.add(
+                createSignal(
+                    signalType = signalName,
+                    clientUser = customUserID,
+                    additionalPayload = params,
+                    floatValue = floatValue
+                )
             )
-        )
+        }
+        synchronized(signalsSentDuringInstall) {
+            if (isInstallingProviders) {
+                signalsSentDuringInstall.add(addSignal)
+                return
+            }
+        }
+        addSignal()
     }
 
     override fun startDurationSignal(signalName: String, parameters: Map<String, Any>, includeBackgroundTime: Boolean) {
@@ -421,13 +430,30 @@ class TelemetryDeck(
 
     internal var broadcastTimer: TelemetryBroadcastTimer? = null
 
+    private val signalsSentDuringInstall = mutableListOf<() -> Unit>()
+    private var isInstallingProviders = false
+
     private fun installProviders(context: Context?) {
+        synchronized(signalsSentDuringInstall) {
+            isInstallingProviders = true
+        }
+        sessionManager?.let { session -> runProvider(session, Unit) { session.register(context, this) } }
         for (provider in providers) {
             logger?.debug("Installing provider ${provider::class}.")
             runProvider(provider, Unit) { provider.register(context, this) }
         }
         runProvider(identityProvider, Unit) { identityProvider.register(context, this) }
-        sessionManager?.let { session -> runProvider(session, Unit) { session.register(context, this) } }
+        val heldSignals = synchronized(signalsSentDuringInstall) {
+            isInstallingProviders = false
+            signalsSentDuringInstall.toList().also { signalsSentDuringInstall.clear() }
+        }
+        for (addSignal in heldSignals) {
+            try {
+                addSignal()
+            } catch (e: Exception) {
+                logger?.error("Failed to enqueue a signal sent during provider registration: $e ${e.stackTraceToString()}")
+            }
+        }
     }
 
     private inline fun <T> runProvider(provider: Any, fallback: T, block: () -> T): T =

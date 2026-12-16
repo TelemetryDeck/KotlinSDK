@@ -4,6 +4,7 @@ package com.telemetrydeck.sdk.providers
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.lifecycle.LifecycleOwner
 import com.telemetrydeck.sdk.TelemetryDeck
+import com.telemetrydeck.sdk.buildDiscardingLaunchSignals
 import com.telemetrydeck.sdk.signals.Session
 import io.mockk.mockk
 import org.junit.Assert
@@ -20,7 +21,7 @@ class SessionAppProviderTest {
         return builder
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
             .namespace("test")
-            .build(null)
+            .buildDiscardingLaunchSignals(null)
     }
 
     private fun testTelemetryManager(sendNewSessionBeganSignal: Boolean): TelemetryDeck {
@@ -29,7 +30,7 @@ class SessionAppProviderTest {
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
             .namespace("test")
             .sendNewSessionBeganSignal(sendNewSessionBeganSignal)
-            .build(null)
+            .buildDiscardingLaunchSignals(null)
     }
 
     @Test

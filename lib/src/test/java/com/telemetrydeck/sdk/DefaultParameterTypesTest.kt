@@ -8,6 +8,7 @@ import com.telemetrydeck.sdk.params.Referral
 import com.telemetrydeck.sdk.params.Retention
 import com.telemetrydeck.sdk.params.Screens
 import com.telemetrydeck.sdk.providers.SessionTrackingSignalProvider
+import com.telemetrydeck.sdk.providers.TestClock
 import com.telemetrydeck.sdk.signals.Signal as SignalName
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -25,6 +26,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDisplayManager
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -35,10 +37,11 @@ class DefaultParameterTypesTest {
 
     private val storage = InMemoryStorage()
 
-    private fun buildManager(): TelemetryDeck = TelemetryDeck.Builder()
+    private fun buildManager(clock: Clock = Clock.System): TelemetryDeck = TelemetryDeck.Builder()
         .appID("32CB6574-6732-4238-879F-582FEBEB6536")
         .namespace("test")
         .storage(storage)
+        .sessionProvider(SessionTrackingSignalProvider(clock))
         .build(RuntimeEnvironment.getApplication())
 
     private fun sendAndReadPayload(manager: TelemetryDeck, signalType: String = "Test.signal"): Map<String, JsonElement> {
@@ -89,7 +92,7 @@ class DefaultParameterTypesTest {
                 )
             )
         )
-        val manager = buildManager()
+        val manager = buildManager(TestClock(secondStart + 1.hours))
         val sessionProvider = manager.sessionManager as SessionTrackingSignalProvider
         sessionProvider.handleOnForeground(secondStart + 1.hours)
 

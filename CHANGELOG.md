@@ -73,6 +73,11 @@ Session duration now counts foreground time only same as our SwiftSDK. `Telemetr
 
 Session dates are moving to UTC: `TelemetryDeck.Acquisition.firstSessionDate`, `TelemetryDeck.Retention.distinctDaysUsed` and `TelemetryDeck.Retention.distinctDaysUsedLastMonth` now use calendar dates in UTC (`yyyy-MM-dd`) instead of the device's time zone.
 
+#### Sessions start with `TelemetryDeck.start()`
+
+The session is now started or resumed when `TelemetryDeck.start()` runs instead of on the first foreground. This aligns the behaviour with our SwiftSDK. 
+
+- Custom `TelemetryDeckSessionManagerProvider` implementations must start or resume a session in `register()`.
 
 
 ## 7.3.1

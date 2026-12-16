@@ -16,6 +16,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 
@@ -26,7 +27,7 @@ class SessionTrackingSignalProviderTest {
     @Test
     fun single_session_is_recorded() {
         val todayString = "2025-02-22"
-        val sut = createSut()
+        val sut = createSut(parseDateString("2025-02-22T11:00:00.000Z"))
 
 
         sut.handleOnForeground(parseDateString("2025-02-22T11:00:00.000Z"))
@@ -52,7 +53,7 @@ class SessionTrackingSignalProviderTest {
     @Test
     fun resuming_session_from_memory_within_5_minutes_resumes_session() {
         val todayString = "2025-02-22"
-        val sut = createSut()
+        val sut = createSut(parseDateString("2025-02-22T11:00:00.000Z"))
 
 
         sut.handleOnForeground(parseDateString("2025-02-22T11:00:00.000Z"))
@@ -78,7 +79,7 @@ class SessionTrackingSignalProviderTest {
     @Test
     fun resuming_session_from_memory_beyond_5_minutes_starts_session() {
         val todayString = "2025-02-22"
-        val sut = createSut()
+        val sut = createSut(parseDateString("2025-02-22T11:00:00.000Z"))
 
 
         sut.handleOnForeground(parseDateString("2025-02-22T11:00:00.000Z"))
@@ -108,7 +109,7 @@ class SessionTrackingSignalProviderTest {
     fun resuming_session_from_disk_within_5_minutes_resumes_session() {
         val todayString = "2025-02-22"
         val now = parseDateString("2025-02-22T11:04:00.000Z")
-        val sut = createSut(stateFromJson("""
+        val sut = createSut(now, stateFromJson("""
             {
               "sessions": [
                 {
@@ -143,7 +144,7 @@ class SessionTrackingSignalProviderTest {
     fun resuming_session_from_disk_within_5_minutes_starts_new_session() {
         val todayString = "2025-02-22"
         val now = parseDateString("2025-02-22T12:05:01.000Z")
-        val sut = createSut(stateFromJson("""
+        val sut = createSut(now, stateFromJson("""
             {
               "sessions": [
                 {
@@ -163,7 +164,7 @@ class SessionTrackingSignalProviderTest {
 
         val state = readState()
         assertNotNull(state)
-        assertNotNull(state!!.lastEnteredBackground)
+        assertNull(state!!.lastEnteredBackground)
         assertEquals(1, state.distinctDays.size)
         assert(state.distinctDays.contains(todayString))
         assertEquals(2, state.sessions.size)
@@ -179,7 +180,7 @@ class SessionTrackingSignalProviderTest {
     @UiThreadTest
     @Test
     fun enrich_signals_with_resumed_unfinished_session() {
-        val sut = createSut()
+        val sut = createSut(parseDateString("2025-02-22T11:00:00.000Z"))
 
 
         sut.handleOnForeground(parseDateString("2025-02-22T11:00:00.000Z"))
@@ -198,7 +199,7 @@ class SessionTrackingSignalProviderTest {
     @UiThreadTest
     @Test
     fun enrich_signals_with_second_session_in_progress() {
-        val sut = createSut()
+        val sut = createSut(parseDateString("2025-02-22T11:00:00.000Z"))
 
 
         sut.handleOnForeground(parseDateString("2025-02-22T11:00:00.000Z"))
@@ -217,7 +218,7 @@ class SessionTrackingSignalProviderTest {
     @UiThreadTest
     @Test
     fun enrich_signals_with_second_session_in_progress_multiple_days() {
-        val sut = createSut()
+        val sut = createSut(parseDateString("2025-02-22T11:00:00.000Z"))
 
 
         sut.handleOnForeground(parseDateString("2025-02-22T11:00:00.000Z"))
@@ -236,7 +237,7 @@ class SessionTrackingSignalProviderTest {
     @UiThreadTest
     @Test
     fun enrich_signals_from_multiple_sessions() {
-        val sut = createSut()
+        val sut = createSut(parseDateString("2025-02-22T11:00:00.000Z"))
 
 
         sut.handleOnForeground(parseDateString("2025-02-22T11:00:00.000Z"))
@@ -260,7 +261,7 @@ class SessionTrackingSignalProviderTest {
     @Test
     fun resuming_session_from_disk_creates_session_id_from_earlier_sdk_versions() {
         val now = parseDateString("2025-02-22T11:04:00.000Z")
-        val sut = createSut(stateFromJson("""
+        val sut = createSut(now, stateFromJson("""
             {
               "sessions": [
                 {
@@ -288,7 +289,7 @@ class SessionTrackingSignalProviderTest {
     @Test
     fun distinct_days_used_last_month_uses_30_day_window() {
         val now = parseDateString("2025-03-15T00:00:00.000Z")
-        val sut = createSut(stateFromJson("""
+        val sut = createSut(now, stateFromJson("""
             {
               "sessions": [
                 {
@@ -317,7 +318,7 @@ class SessionTrackingSignalProviderTest {
 
 
     // Helpers
-    private fun createSut(state: SessionTrackingSignalProvider.TrackingState? = null): SessionTrackingSignalProvider {
+    private fun createSut(launchedAt: Instant, state: SessionTrackingSignalProvider.TrackingState? = null): SessionTrackingSignalProvider {
         val appContext = ApplicationProvider.getApplicationContext<Application>()
         val file = File(appContext.filesDir, "telemetrydeckstracking")
         if (file.exists()) {
@@ -326,7 +327,9 @@ class SessionTrackingSignalProviderTest {
         if (state != null) {
             prepareSutState(state)
         }
-        val sut = SessionTrackingSignalProvider()
+        val sut = SessionTrackingSignalProvider(object : Clock {
+            override fun now(): Instant = launchedAt
+        })
         sut.register(appContext, TelemetryDeck(configuration = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536", "test"), providers = emptyList()))
         return sut
     }

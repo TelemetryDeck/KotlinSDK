@@ -18,11 +18,10 @@ import org.robolectric.annotation.Config
  * Regression guard for the launch-session ordering bug:
  *
  * When the process lifecycle is already at STARTED when TelemetryDeck.build() runs,
- * SessionTrackingSignalProvider.register() -> ProcessLifecycleOwner.addObserver() dispatches
- * a synchronous catch-up onStart() -> Session.started is emitted at that point. The fix ensures
- * all enrichment providers (EnvironmentParameterProvider, CalendarParameterProvider, etc.) are
- * registered before sessionManager.register() runs, so the signal is fully enriched and emitted
- * exactly once.
+ * SessionTrackingSignalProvider.register() starts the session and
+ * ProcessLifecycleOwner.addObserver() dispatches a synchronous catch-up onStart(). Session.started
+ * must be emitted exactly once and be enriched by all providers (EnvironmentParameterProvider,
+ * CalendarParameterProvider, etc.), even though the session manager registers first.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
