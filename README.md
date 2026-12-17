@@ -36,14 +36,14 @@ The Kotlin SDK for TelemetryDeck is available from Maven Central at the followin
 ```groovy
 // `build.gradle`
 dependencies {
-    implementation 'com.telemetrydeck:kotlin-sdk:7.4.0'
+    implementation 'com.telemetrydeck:kotlin-sdk:7.4.1'
 }
 ```
 
 ```kotlin
 // `build.gradle.kts`
 dependencies {
-    implementation("com.telemetrydeck:kotlin-sdk:7.4.0")
+    implementation("com.telemetrydeck:kotlin-sdk:7.4.1")
 }
 ```
 
@@ -207,7 +207,7 @@ outgoing signal
 | `TelemetryDeck.SDK.name`                                      | `EnvironmentParameterProvider`  |                                                    |
 | `TelemetryDeck.SDK.version`                                   | `EnvironmentParameterProvider`  |                                                    |
 | `TelemetryDeck.SDK.nameAndVersion`                            | `EnvironmentParameterProvider`  |                                                    |
-| `TelemetryDeck.SDK.buildType`                                 | `EnvironmentParameterProvider`  |                                                    |
+| `TelemetryDeck.SDK.buildType`                                 | `EnvironmentParameterProvider`  | `debug` if the app is debuggable, else `release`   |
 | `TelemetryDeck.RunContext.locale`                             | `PlatformContextProvider`       |                                                    |
 | `TelemetryDeck.RunContext.targetEnvironment`                  | `PlatformContextProvider`       |                                                    |
 | `TelemetryDeck.RunContext.isSideLoaded`                       | `PlatformContextProvider`       |                                                    |
@@ -556,7 +556,7 @@ When integrating with Google Play Billing Library, you can adopt the TelemetryDe
 ```kotlin
 // `build.gradle.kts`
 dependencies {
-    implementation("com.telemetrydeck:kotlin-sdk-google-services:7.4.0")
+    implementation("com.telemetrydeck:kotlin-sdk-google-services:7.4.1")
 }
 ```
 

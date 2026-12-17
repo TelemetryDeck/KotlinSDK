@@ -1,7 +1,6 @@
 package com.telemetrydeck.sdk
 
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.os.Build
 import com.telemetrydeck.sdk.params.Acquisition
 import com.telemetrydeck.sdk.params.Activation
@@ -592,13 +591,13 @@ class TelemetryDeck(
                     ?: // nothing to do
                     return
                 instance = null
-                manager.broadcastTimer?.stop()
+                val delivery = manager.broadcastTimer?.stop()
                 for (provider in manager.providers) {
                     manager.runProvider(provider, Unit) { provider.stop() }
                 }
                 manager.runProvider(manager.identityProvider, Unit) { manager.identityProvider.stop() }
                 manager.sessionManager?.let { session -> manager.runProvider(session, Unit) { session.stop() } }
-                (manager.cache as? PersistentSignalCache)?.stop()
+                (manager.cache as? PersistentSignalCache)?.stop(delivery)
             }
         }
 
@@ -1005,8 +1004,7 @@ class TelemetryDeck(
             } else {
                 // do not change testMode if it was provided through a configuration object
                 if (initConfiguration) {
-                    config.testMode = 0 != (context?.applicationInfo?.flags
-                        ?: 0) and ApplicationInfo.FLAG_DEBUGGABLE
+                    config.testMode = context?.let { ManifestMetadataReader.isDebuggable(it) } ?: false
                 }
             }
 

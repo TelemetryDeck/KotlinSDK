@@ -101,7 +101,7 @@ dependencies {
 }
 
 mavenPublishing {
-    coordinates("com.telemetrydeck", "kotlin-sdk", "7.4.0")
+    coordinates("com.telemetrydeck", "kotlin-sdk", "7.4.1")
 
     pom {
         name = "TelemetryDeck SDK"

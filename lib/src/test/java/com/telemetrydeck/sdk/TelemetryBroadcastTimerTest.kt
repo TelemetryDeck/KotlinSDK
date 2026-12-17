@@ -17,6 +17,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert
 import org.junit.Test
@@ -26,9 +27,8 @@ import java.util.Collections
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.concurrent.thread
 import kotlin.coroutines.Continuation
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
@@ -165,37 +165,18 @@ class TelemetryBroadcastTimerTest {
         processor: TelemetryDeckSignalProcessor,
         stopTimeout: Long = 2_000L,
         logger: DebugLogger = mockk(relaxed = true),
+        coroutineContext: CoroutineContext = SupervisorJob() + Dispatchers.Unconfined,
     ) =
         TelemetryBroadcastTimer(
             manager = WeakReference(processor),
             debugLogger = WeakReference(logger),
             transmitInterval = 1L,
-            coroutineContext = SupervisorJob() + Dispatchers.Unconfined,
+            coroutineContext = coroutineContext,
             stopTimeout = stopTimeout,
         )
 
-    private fun stopWhileResponding(
-        timer: TelemetryBroadcastTimer,
-        continuation: CancellableContinuation<Result<Unit>>,
-        result: Result<Unit>,
-    ) {
-        val caller = Thread.currentThread()
-        val stopReturned = AtomicBoolean(false)
-        val responder = thread {
-            while (!stopReturned.get() && caller.state != Thread.State.TIMED_WAITING) {
-                Thread.yield()
-            }
-            if (!stopReturned.get()) {
-                continuation.resume(result)
-            }
-        }
-        timer.stop()
-        stopReturned.set(true)
-        responder.join()
-    }
-
     @Test
-    fun stopDuringAcceptedRequestDoesNotRequeueBatch() {
+    fun stopReturnsWithoutWaitingAndAcceptedRequestDoesNotRequeueBatch() {
         val cache = MemorySignalCache()
         cache.addAll(makeSignals())
         val response = CompletableFuture<CancellableContinuation<Result<Unit>>>()
@@ -205,15 +186,18 @@ class TelemetryBroadcastTimerTest {
 
         timer.start()
         val continuation = response.get(5, TimeUnit.SECONDS)
-        stopWhileResponding(timer, continuation, Result.success(Unit))
+        val delivery = timer.stop()
+        Assert.assertTrue(delivery.isActive)
+        continuation.resume(Result.success(Unit))
 
+        Assert.assertTrue(delivery.isCompleted)
         Assert.assertEquals(0, cache.count())
         coVerify(exactly = 1) { processor.sendAll(any()) }
         verify(exactly = 0) { logger.error(any()) }
     }
 
     @Test
-    fun stopDuringFailingRequestRequeuesBatch() {
+    fun stopReturnsWithoutWaitingAndFailingRequestRequeuesBatch() {
         val cache = MemorySignalCache()
         val signals = makeSignals()
         cache.addAll(signals)
@@ -222,13 +206,27 @@ class TelemetryBroadcastTimerTest {
 
         timer.start()
         val continuation = response.get(5, TimeUnit.SECONDS)
-        stopWhileResponding(timer, continuation, Result.failure(Exception("network error")))
+        val delivery = timer.stop()
+        Assert.assertTrue(delivery.isActive)
+        continuation.resume(Result.failure(Exception("network error")))
 
+        Assert.assertTrue(delivery.isCompleted)
         Assert.assertEquals(signals, cache.empty())
     }
 
     @Test
-    fun stopDropsBatchStillInFlightAfterTimeoutAndIgnoresLateResponse() {
+    fun stopWithNothingInFlightCompletesAtOnce() {
+        val processor = mockk<TelemetryDeckSignalProcessor>(relaxed = true)
+        every { processor.signalCache } returns MemorySignalCache()
+        val timer = inFlightTimer(processor)
+
+        timer.start()
+
+        Assert.assertTrue(timer.stop().isCompleted)
+    }
+
+    @Test
+    fun stopDropsBatchStillInFlightAfterTimeoutAndIgnoresLateResponse() = runTest {
         val cache = MemorySignalCache()
         cache.addAll(makeSignals())
         val response = CompletableFuture<Continuation<Result<Unit>>>()
@@ -237,20 +235,28 @@ class TelemetryBroadcastTimerTest {
         coEvery { processor.sendAll(any()) } coAnswers {
             suspendCoroutine { continuation -> response.complete(continuation) }
         }
-        val timer = inFlightTimer(processor, stopTimeout = 50L)
+        val timer = inFlightTimer(processor, coroutineContext = StandardTestDispatcher(testScheduler))
 
         timer.start()
-        val continuation = response.get(5, TimeUnit.SECONDS)
-        timer.stop()
+        advanceTimeBy(2L)
+        val continuation = response.getNow(null)
+        Assert.assertNotNull(continuation)
+        val delivery = timer.stop()
+        advanceTimeBy(1_999L)
+        Assert.assertTrue(delivery.isActive)
+        advanceTimeBy(1L)
+        runCurrent()
+        Assert.assertTrue(delivery.isCompleted)
         Assert.assertEquals(0, cache.count())
         continuation.resume(Result.failure(Exception("network error")))
+        advanceUntilIdle()
 
         Assert.assertEquals(0, cache.count())
         Assert.assertEquals(0, timer.currentBackoffFailures())
     }
 
     @Test
-    fun stopCancelsAndDropsBatchStillInFlightAfterTimeout() {
+    fun stopCancelsAndDropsBatchStillInFlightAfterTimeout() = runTest {
         val cache = MemorySignalCache()
         cache.addAll(makeSignals())
         val response = CompletableFuture<CancellableContinuation<Result<Unit>>>()
@@ -266,12 +272,17 @@ class TelemetryBroadcastTimerTest {
             }
         }
         val logger = mockk<DebugLogger>(relaxed = true)
-        val timer = inFlightTimer(processor, stopTimeout = 50L, logger = logger)
+        val timer = inFlightTimer(processor, logger = logger, coroutineContext = StandardTestDispatcher(testScheduler))
 
         timer.start()
-        val continuation = response.get(5, TimeUnit.SECONDS)
-        timer.stop()
+        advanceTimeBy(2L)
+        val continuation = response.getNow(null)
+        Assert.assertNotNull(continuation)
+        val delivery = timer.stop()
+        advanceTimeBy(2_000L)
+        runCurrent()
 
+        Assert.assertTrue(delivery.isCompleted)
         Assert.assertTrue(continuation.isCancelled)
         Assert.assertEquals(0, cache.count())
         verify(exactly = 1) { logger.error(match { it.contains("dropped 3 signals") }) }
@@ -279,14 +290,55 @@ class TelemetryBroadcastTimerTest {
         val later = Signal(UUID.randomUUID(), "later", "user")
         timer.start()
         cache.add(later)
-        val deadline = System.currentTimeMillis() + 5_000L
-        while (batches.size < 2 && System.currentTimeMillis() < deadline) {
-            Thread.sleep(10)
-        }
+        advanceTimeBy(2L)
         timer.stop()
 
         Assert.assertEquals(listOf(listOf(later)), batches.drop(1))
         Assert.assertEquals(0, cache.count())
+    }
+
+    @Test
+    fun restartBeforeStopSettlesKeepsBatchSentAfterTheOneStopWaitedFor() = runTest {
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val cache = MemorySignalCache()
+        val signals = makeSignals()
+        cache.addAll(signals)
+        val response = CompletableFuture<CancellableContinuation<Result<Unit>>>()
+        val batches = Collections.synchronizedList(mutableListOf<List<Signal>>())
+        val processor = mockk<TelemetryDeckSignalProcessor>(relaxed = true)
+        every { processor.signalCache } returns cache
+        coEvery { processor.sendAll(any()) } coAnswers {
+            batches.add(firstArg())
+            if (batches.size == 1) {
+                suspendCancellableCoroutine { continuation -> response.complete(continuation) }
+            } else {
+                Result.success(Unit)
+            }
+        }
+        val logger = mockk<DebugLogger>(relaxed = true)
+        val timer = TelemetryBroadcastTimer(
+            manager = WeakReference(processor),
+            debugLogger = WeakReference(logger),
+            transmitInterval = 60_000L,
+            coroutineContext = testDispatcher,
+        )
+
+        launch(testDispatcher) { timer.flush() }
+        runCurrent()
+        launch(testDispatcher) { timer.flush() }
+        runCurrent()
+        val delivery = timer.stop()
+        runCurrent()
+        timer.start()
+        response.getNow(null).resume(Result.failure(Exception("network error")))
+        runCurrent()
+        timer.stop()
+        advanceUntilIdle()
+
+        Assert.assertTrue(delivery.isCompleted)
+        Assert.assertEquals(listOf(signals, signals), batches.toList())
+        Assert.assertEquals(0, cache.count())
+        verify(exactly = 0) { logger.error(match { it.contains("dropped") }) }
     }
 
     @Test
