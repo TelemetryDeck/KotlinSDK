@@ -51,14 +51,14 @@ interface TelemetryDeckSignalProcessor {
      *  If you prefer to control the lifecycle of signals, use the [TelemetryDeck.sendAll] method instead.
      *
      * @param signalName The name of the signal to be sent. This is a string that identifies the type of event or action being reported.
-     * @param params A map of additional string key-value pairs that provide further context about the signal.
+     * @param params A map of additional key-value pairs that provide further context about the signal.
      * @param floatValue An optional floating-point number that can be used to provide numerical data about the signal.
      * @param customUserID An optional string specifying a custom user identifier. If provided, it will override the default user identifier from the configuration.
      *
      */
     fun processSignal(
         signalName: String,
-        params: Map<String, String> = emptyMap(),
+        params: Map<String, Any> = emptyMap(),
         floatValue: Double? = null,
         customUserID: String? = null,
     )

@@ -23,8 +23,8 @@ class CalendarParameterProvider : TelemetryDeckProvider {
     override fun enrich(
         signalType: String,
         clientUser: String?,
-        additionalPayload: Map<String, String>
-    ): Map<String, String> {
+        additionalPayload: Map<String, Any>
+    ): Map<String, Any> {
         val context = app?.get()
 
         if (context == null) {
@@ -40,23 +40,23 @@ class CalendarParameterProvider : TelemetryDeckProvider {
         return enrichInternal(additionalPayload, Calendar.getInstance())
     }
 
-    internal fun enrichInternal(additionalPayload: Map<String, String>, now: Calendar): Map<String, String> {
+    internal fun enrichInternal(additionalPayload: Map<String, Any>, now: Calendar): Map<String, Any> {
         val signalPayload = additionalPayload.toMutableMap()
         val isoDayOfWeek = ((now.get(Calendar.DAY_OF_WEEK) + 5) % 7) + 1
         val monthOfYear = now.get(Calendar.MONTH) + 1
-        signalPayload[com.telemetrydeck.sdk.params.Calendar.DayOfMonth.paramName] = "${now.get(Calendar.DAY_OF_MONTH)}"
-        signalPayload[com.telemetrydeck.sdk.params.Calendar.DayOfWeek.paramName] = "$isoDayOfWeek"
-        signalPayload[com.telemetrydeck.sdk.params.Calendar.DayOfYear.paramName] = "${now.get(Calendar.DAY_OF_YEAR)}"
-        signalPayload[com.telemetrydeck.sdk.params.Calendar.MonthOfYear.paramName] = "$monthOfYear"
-        signalPayload[com.telemetrydeck.sdk.params.Calendar.HourOfDay.paramName] = "${now.get(Calendar.HOUR_OF_DAY) + 1}"
+        signalPayload[com.telemetrydeck.sdk.params.Calendar.DayOfMonth.paramName] = now.get(Calendar.DAY_OF_MONTH)
+        signalPayload[com.telemetrydeck.sdk.params.Calendar.DayOfWeek.paramName] = isoDayOfWeek
+        signalPayload[com.telemetrydeck.sdk.params.Calendar.DayOfYear.paramName] = now.get(Calendar.DAY_OF_YEAR)
+        signalPayload[com.telemetrydeck.sdk.params.Calendar.MonthOfYear.paramName] = monthOfYear
+        signalPayload[com.telemetrydeck.sdk.params.Calendar.HourOfDay.paramName] = now.get(Calendar.HOUR_OF_DAY) + 1
 
         // Note: isWeekend only accounts for Sat-Sun counties
-        signalPayload[com.telemetrydeck.sdk.params.Calendar.IsWeekend.paramName] = "${isoDayOfWeek in listOf(6, 7)}"
+        signalPayload[com.telemetrydeck.sdk.params.Calendar.IsWeekend.paramName] = isoDayOfWeek in listOf(6, 7)
 
-        signalPayload[com.telemetrydeck.sdk.params.Calendar.WeekOfYear.paramName] = "${now.get(Calendar.WEEK_OF_YEAR)}"
+        signalPayload[com.telemetrydeck.sdk.params.Calendar.WeekOfYear.paramName] = now.get(Calendar.WEEK_OF_YEAR)
 
         val quarterNumber = (monthOfYear + 2) / 3
-        signalPayload[com.telemetrydeck.sdk.params.Calendar.QuarterOfYear.paramName] = "$quarterNumber"
+        signalPayload[com.telemetrydeck.sdk.params.Calendar.QuarterOfYear.paramName] = quarterNumber
 
         return signalPayload
     }

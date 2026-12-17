@@ -55,16 +55,14 @@ class TelemetryDeckTest {
         val signalCache = mockk<SignalCache>()
         every { signalCache.add(any()) } returns Unit
         val sut = SessionTrackingSignalProvider()
+
+        // act
         TelemetryDeck.start(
             ApplicationProvider.getApplicationContext<Application>(),
             prepareBuilder()
                 .signalCache(signalCache)
                 .sessionProvider(sut)
         )
-        val lifecycleOwner: LifecycleOwner = mockk<LifecycleOwner>()
-
-        // act
-        sut.onStart(lifecycleOwner)
 
         verify {
             signalCache.add(withArg {
@@ -80,16 +78,14 @@ class TelemetryDeckTest {
         val signalCache = mockk<SignalCache>()
         every { signalCache.add(any()) } returns Unit
         val sut = SessionTrackingSignalProvider()
+
+        // act
         TelemetryDeck.start(
             ApplicationProvider.getApplicationContext<Application>(),
             prepareBuilder()
                 .signalCache(signalCache)
                 .sessionProvider(sut)
         )
-        val lifecycleOwner: LifecycleOwner = mockk<LifecycleOwner>()
-
-        // act
-        sut.onStart(lifecycleOwner)
 
         verify {
             signalCache.add(withArg {
@@ -106,18 +102,17 @@ class TelemetryDeckTest {
         every { signalCache.add(any()) } returns Unit
         val sut = SessionTrackingSignalProvider()
         val sessionID = UUID.randomUUID()
-        TelemetryDeck.start(
+
+        // act
+        val manager = TelemetryDeck.start(
             ApplicationProvider.getApplicationContext<Application>(),
             prepareBuilder()
                 .signalCache(signalCache)
                 .sessionID(sessionID)
                 .sessionProvider(sut)
         )
-        val lifecycleOwner: LifecycleOwner = mockk<LifecycleOwner>()
 
-        // act
-        sut.onStart(lifecycleOwner)
-
+        assertEquals(sessionID, manager.sessionID)
         verify(exactly = 2) { // both new installation and new session
             signalCache.add(withArg {
                 assertEquals(sessionID.toString(), it.sessionID)
@@ -131,6 +126,8 @@ class TelemetryDeckTest {
         val signalCache = mockk<SignalCache>()
         every { signalCache.add(any()) } returns Unit
         val sut = SessionTrackingSignalProvider()
+
+        // act
         TelemetryDeck.start(
             ApplicationProvider.getApplicationContext<Application>(),
             prepareBuilder()
@@ -138,10 +135,6 @@ class TelemetryDeckTest {
                 .sessionProvider(sut)
                 .sendNewSessionBeganSignal(false)
         )
-        val lifecycleOwner: LifecycleOwner = mockk<LifecycleOwner>()
-
-        // act
-        sut.onStart(lifecycleOwner)
 
         verify(inverse = true) {
             signalCache.add(withArg {
@@ -164,8 +157,6 @@ class TelemetryDeckTest {
                 .sessionID(sessionID)
                 .sessionProvider(sut)
         )
-        val lifecycleOwner: LifecycleOwner = mockk<LifecycleOwner>()
-        sut.onStart(lifecycleOwner)
 
         // act
         TelemetryDeck.newSession()
@@ -190,8 +181,6 @@ class TelemetryDeckTest {
                 .signalCache(signalCache)
                 .sessionProvider(sut)
         )
-        val lifecycleOwner: LifecycleOwner = mockk<LifecycleOwner>()
-        sut.onStart(lifecycleOwner)
         val sessionID = UUID.randomUUID()
 
         // act
@@ -380,8 +369,8 @@ class TelemetryDeckTest {
         assertNotNull(paramsForeground)
         assertNotNull(paramsForeAndBackground)
 
-        assertEquals("600.000", paramsForeground?.get("TelemetryDeck.Signal.durationInSeconds"))
-        assertEquals("4200.000", paramsForeAndBackground?.get("TelemetryDeck.Signal.durationInSeconds"))
+        assertEquals(600.0, paramsForeground?.get("TelemetryDeck.Signal.durationInSeconds"))
+        assertEquals(4200.0, paramsForeAndBackground?.get("TelemetryDeck.Signal.durationInSeconds"))
     }
 
     @UiThreadTest
@@ -424,6 +413,7 @@ class TelemetryDeckTest {
         return TelemetryDeck.Builder()
             .apiClientFactory(factory)
             .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
     }
 
     private fun startTelemetryDeck(builder: TelemetryDeck.Builder): SignalCache {
@@ -449,7 +439,7 @@ class MockApiFactory(private val client: TelemetryApiClient) : TelemetryApiClien
     override fun create(
         apiBaseURL: URL,
         showDebugLogs: Boolean,
-        namespace: String?,
+        namespace: String,
         logger: DebugLogger?
     ): TelemetryApiClient {
         return client

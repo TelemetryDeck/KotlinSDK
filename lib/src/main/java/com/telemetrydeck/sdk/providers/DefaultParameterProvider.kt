@@ -13,7 +13,7 @@ import com.telemetrydeck.sdk.TelemetryDeckSignalProcessor
  * @property defaultParameters A map of key-value pairs representing the default parameters
  *                            that will be added to each telemetry signal.
  */
-class DefaultParameterProvider(val defaultParameters: Map<String, String>): TelemetryDeckProvider {
+class DefaultParameterProvider(val defaultParameters: Map<String, Any>): TelemetryDeckProvider {
     override fun register(ctx: Context?, client: TelemetryDeckSignalProcessor) {
         // nothing to do
     }
@@ -25,8 +25,8 @@ class DefaultParameterProvider(val defaultParameters: Map<String, String>): Tele
     override fun enrich(
         signalType: String,
         clientUser: String?,
-        additionalPayload: Map<String, String>
-    ): Map<String, String> {
+        additionalPayload: Map<String, Any>
+    ): Map<String, Any> {
         val signalPayload = additionalPayload.toMutableMap()
         for (item in defaultParameters) {
             if (!signalPayload.containsKey(item.key)) {

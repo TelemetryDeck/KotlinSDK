@@ -68,7 +68,7 @@ dependencies {
 }
 
 mavenPublishing {
-    coordinates("com.telemetrydeck", "kotlin-sdk-google-services", "7.3.1")
+    coordinates("com.telemetrydeck", "kotlin-sdk-google-services", "7.4.0")
 
     pom {
         name = "TelemetryDeck SDK Google Services"

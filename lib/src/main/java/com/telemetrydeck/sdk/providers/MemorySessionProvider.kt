@@ -1,12 +1,8 @@
 package com.telemetrydeck.sdk.providers
 
 import android.content.Context
-import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.ProcessLifecycleOwner
 import com.telemetrydeck.sdk.TelemetryDeckSessionManagerProvider
 import com.telemetrydeck.sdk.TelemetryDeckSignalProcessor
-import com.telemetrydeck.sdk.runProvider
 import com.telemetrydeck.sdk.signals.Session
 import java.lang.ref.WeakReference
 import java.util.UUID
@@ -19,43 +15,42 @@ import java.util.UUID
  * install, so restarting it in-memory on every launch would wrongly emit `NewInstallDetected` and reset
  * retention metrics each time the process starts.
  */
-class MemorySessionProvider : TelemetryDeckSessionManagerProvider, DefaultLifecycleObserver {
+class MemorySessionProvider : TelemetryDeckSessionManagerProvider {
     private var manager: WeakReference<TelemetryDeckSignalProcessor>? = null
     private var sessionID: UUID? = null
     private var requestedFirstSessionID: UUID? = null
 
+    /**
+     * Starts the session of this process, using the sessionID passed to [setFirstSessionID] if there is one.
+     */
     override fun register(ctx: Context?, client: TelemetryDeckSignalProcessor) {
         this.manager = WeakReference(client)
-        ProcessLifecycleOwner.get().lifecycle.addObserver(this)
+        synchronized(this) {
+            check(sessionID == null) { "Session tracking is already running" }
+            sessionID = requestedFirstSessionID ?: UUID.randomUUID()
+            requestedFirstSessionID = null
+        }
+        announceSessionStart()
     }
 
+    /**
+     * Ends the session of this process
+     */
+    @Synchronized
     override fun stop() {
-        ProcessLifecycleOwner.get().lifecycle.removeObserver(this)
+        sessionID = null
+        requestedFirstSessionID = null
     }
 
     override fun enrich(
         signalType: String,
         clientUser: String?,
-        additionalPayload: Map<String, String>
-    ): Map<String, String> {
+        additionalPayload: Map<String, Any>
+    ): Map<String, Any> {
         return additionalPayload
     }
 
-    @Synchronized
-    override fun onStart(owner: LifecycleOwner) {
-        runProvider(this, manager?.get()?.debugLogger, Unit) { handleOnForeground() }
-    }
-
-    @Synchronized
-    fun handleOnForeground() {
-        if (sessionID != null) return
-        val id = requestedFirstSessionID ?: UUID.randomUUID()
-        requestedFirstSessionID = null
-        startSession(id)
-    }
-
-    private fun startSession(id: UUID) {
-        sessionID = id
+    private fun announceSessionStart() {
         if (manager?.get()?.configuration?.sendNewSessionBeganSignal == true) {
             manager?.get()?.processSignal(Session.Started.signalName)
         }
@@ -64,9 +59,11 @@ class MemorySessionProvider : TelemetryDeckSessionManagerProvider, DefaultLifecy
     @Synchronized
     override fun getCurrentSessionID(): UUID? = sessionID
 
-    @Synchronized
     override fun startNewSession(sessionID: UUID) {
-        startSession(sessionID)
+        synchronized(this) {
+            this.sessionID = sessionID
+        }
+        announceSessionStart()
     }
 
     @Synchronized

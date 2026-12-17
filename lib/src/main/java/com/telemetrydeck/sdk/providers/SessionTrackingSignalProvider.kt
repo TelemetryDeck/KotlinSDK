@@ -19,6 +19,7 @@ import kotlinx.serialization.Serializable
 import java.lang.ref.WeakReference
 import java.util.Calendar
 import java.util.GregorianCalendar
+import java.util.TimeZone
 import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
@@ -34,51 +35,103 @@ import kotlin.time.Instant
 * - `TelemetryDeck.Session.started` (when `sendNewSessionBeganSignal` is set to `true`)
 *
 */
-class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, DefaultLifecycleObserver {
+class SessionTrackingSignalProvider internal constructor(
+    private val clock: Clock
+) : TelemetryDeckSessionManagerProvider, DefaultLifecycleObserver {
+    constructor() : this(Clock.System)
+
     private var storage: TelemetryStorage? = null
     private var manager: WeakReference<TelemetryDeckSignalProcessor>? = null
+    @Volatile
     private var providerState: TrackingState? = null
     private var requestedSessionID: UUID? = null
+    private var foregroundSince: Instant? = null
     private val fileName = "telemetrydeckstracking"
+    private val utc = TimeZone.getTimeZone("UTC")
     private val dayStringPattern = Regex("""^(\d{4})-(\d{2})-(\d{2})$""")
 
+    /**
+     * Restores the persisted state and resumes the previous session if the app left the foreground
+     * no more than 5 minutes ago, otherwise starts a new session.
+     */
     override fun register(ctx: Context?, client: TelemetryDeckSignalProcessor) {
         this.manager = WeakReference(client)
         this.storage = client.storage
+        val launch = startTracking(clock.now())
+        if (launch.startedSession) {
+            announceSessionStart()
+        }
+        if (launch.newInstall) {
+            this.manager?.get()?.debugLogger?.debug("Session tracking is running for the first time")
+            manager?.get()?.processSignal(
+                Acquisition.NewInstallDetected.signalName,
+                mapOf(
+                    com.telemetrydeck.sdk.params.Acquisition.FirstSessionDate.paramName to launch.firstSessionDate
+                )
+            )
+        }
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
     }
 
     @Synchronized
-    private fun restoreStateIfNeeded() {
-        val currentState = this.providerState
-        if (currentState == null) {
-            // restore offline state
-            val restoredState = storage?.readState<TrackingState>(fileName, manager?.get()?.debugLogger)
-            var newState = restoredState ?: TrackingState(emptyList(), emptyList())
-            newState = repairOldSessions(newState)
-            this.providerState = newState
-            storage?.writeState(fileName, newState, manager?.get()?.debugLogger)
+    private fun startTracking(now: Instant): Launch {
+        check(this.providerState == null) { "Session tracking is already running" }
+        val restoredState = storage?.readState<TrackingState>(fileName, manager?.get()?.debugLogger)
+        val state = repairOldSessions(restoredState ?: TrackingState(emptyList(), emptyList()))
+        this.providerState = state
+
+        val requested = requestedSessionID
+        requestedSessionID = null
+        val runningSessionID = state.sessions.lastOrNull()?.takeIf { it.ended == null }?.id
+        val startsSession = if (requested != null) {
+            requested != runningSessionID
+        } else {
+            runningSessionID == null || !resumesAfterBackground(state.lastEnteredBackground, now)
         }
+        if (startsSession) {
+            this.providerState = state.copy(lastEnteredBackground = null)
+            recordSessionStart(requested ?: UUID.randomUUID(), now)
+        } else {
+            storage?.writeState(fileName, state, manager?.get()?.debugLogger)
+        }
+        return Launch(startsSession, state.sessions.isEmpty(), dayString(now))
     }
 
+    private data class Launch(val startedSession: Boolean, val newInstall: Boolean, val firstSessionDate: String)
+
     override fun stop() {
+        handleOnStop(clock.now())
         ProcessLifecycleOwner.get().lifecycle.removeObserver(this)
+    }
+
+    /**
+     * Saves the foreground time of the running session and ends tracking.
+     */
+    @Synchronized
+    internal fun handleOnStop(now: Instant) {
+        val currentState = this.providerState
+        if (currentState != null && foregroundSince != null) {
+            storage?.writeState(fileName, addForegroundTime(currentState, now), manager?.get()?.debugLogger)
+        }
+        foregroundSince = null
+        requestedSessionID = null
+        this.providerState = null
     }
 
     override fun enrich(
         signalType: String,
         clientUser: String?,
-        additionalPayload: Map<String, String>
-    ): Map<String, String> {
-        return enrichInternal(signalType, clientUser, additionalPayload, Clock.System.now())
+        additionalPayload: Map<String, Any>
+    ): Map<String, Any> {
+        return enrichInternal(signalType, clientUser, additionalPayload, clock.now())
     }
 
     internal fun enrichInternal(
         signalType: String,
         clientUser: String?,
-        additionalPayload: Map<String, String>,
+        additionalPayload: Map<String, Any>,
         now: Instant
-    ): Map<String, String> {
+    ): Map<String, Any> {
         val signalPayload = additionalPayload.toMutableMap()
         for (item in createMetadata(now)) {
             if (!signalPayload.containsKey(item.key)) {
@@ -88,7 +141,7 @@ class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, Defaul
         return signalPayload
     }
 
-    private fun createMetadata(now: Instant): Map<String, String> {
+    private fun createMetadata(now: Instant): Map<String, Any> {
         val currentState = this.providerState?.copy() ?: return emptyMap()
 
         val thirtyDaysAgo = now - 30.days
@@ -97,22 +150,22 @@ class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, Defaul
             dayStart > thirtyDaysAgo && dayStart < now
         }
 
-        val attributes = mutableMapOf(
+        val attributes = mutableMapOf<String, Any>(
             com.telemetrydeck.sdk.params.Acquisition.FirstSessionDate.paramName to (currentState.distinctDays.firstOrNull() ?: ""),
-            Retention.DistinctDaysUsed.paramName to "${currentState.distinctDays.size}",
-            Retention.DistinctDaysUsedLastMonth.paramName to "${daysLastMonth.size}",
-            Retention.TotalSessionsCount.paramName to "${currentState.lifetimeSessionsCount ?: 0}",
+            Retention.DistinctDaysUsed.paramName to currentState.distinctDays.size,
+            Retention.DistinctDaysUsedLastMonth.paramName to daysLastMonth.size,
+            Retention.TotalSessionsCount.paramName to (currentState.lifetimeSessionsCount ?: 0),
         )
 
         if (currentState.sessions.isNotEmpty()) {
             val completedSessions = currentState.sessions.filter { it.ended != null }
             if (completedSessions.isNotEmpty()) {
                 attributes[Retention.AverageSessionSeconds.paramName] =
-                    "${completedSessions.map { it.durationMillis / 1000 }.average().toInt()}"
+                    completedSessions.map { it.durationMillis / 1000 }.average().toInt()
 
                 val lastCompletedSession = completedSessions.lastOrNull {it.ended != null }
                 if (lastCompletedSession != null) {
-                    attributes[Retention.PreviousSessionSeconds.paramName] = "%.3f".format(lastCompletedSession.durationMillis / 1000.0)
+                    attributes[Retention.PreviousSessionSeconds.paramName] = lastCompletedSession.durationMillis / 1000
                 }
             }
         }
@@ -120,58 +173,49 @@ class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, Defaul
         return attributes
     }
 
-    @Synchronized
     override fun onStart(owner: LifecycleOwner) {
         runProvider(this, manager?.get()?.debugLogger, Unit) { handleOnForeground() }
     }
 
-    fun handleOnForeground(now: Instant = Clock.System.now()) {
-        this.manager?.get()?.debugLogger?.debug("Starting session tracking")
-        restoreStateIfNeeded()
-        var currentState = this.providerState?.copy()
-            ?: throw IllegalStateException("Session tracking is not running yet")
-
-        this.manager?.get()?.debugLogger?.debug("Session tracking restoring sessions")
-        currentState = updateDistinctDays(currentState, now)
-
-        val newInstall = currentState.sessions.isEmpty()
-        val newSessionID = requestedSessionID
-        if (newSessionID != null && currentState.sessions.none { it.ended == null && it.id == newSessionID }) {
-            // a new session has been explicitly requested
-            startSession(newSessionID, now)
-        } else {
-            if (shouldStartNewSession(currentState, now)) {
-                startSession(UUID.randomUUID(), now)
-            }
-        }
-        // stop future sessions from trying to use this ID
-        requestedSessionID = null
-
-        // with a running session, we can send new install signal
-        if (newInstall) {
-            // we're running for the first time
-            this.manager?.get()?.debugLogger?.debug("Session tracking is running for the first time")
-            val today = dayString(now)
-            manager?.get()?.processSignal(
-                Acquisition.NewInstallDetected.signalName,
-                mapOf(
-                    com.telemetrydeck.sdk.params.Acquisition.FirstSessionDate.paramName to today
-                )
-            )
+    /**
+     * Continues the current session, or starts a new one when the app has spent more than 5 minutes in the background.
+     */
+    fun handleOnForeground(now: Instant = clock.now()) {
+        if (enterForeground(now)) {
+            announceSessionStart()
         }
     }
 
-    /**
-     * Returns `true` if more than 5 minutes have expired since the app was sent in the background
-     * */
-    private fun shouldStartNewSession(state: TrackingState, now: Instant): Boolean {
-        val lastEnteredBackground = state.lastEnteredBackground
+    @Synchronized
+    private fun enterForeground(now: Instant): Boolean {
+        this.manager?.get()?.debugLogger?.debug("Session tracking entering the foreground")
+        val currentState = this.providerState
+            ?: throw IllegalStateException("Session tracking is not running yet")
+        val lastEnteredBackground = currentState.lastEnteredBackground
+        val startsSession = lastEnteredBackground != null && !resumesAfterBackground(lastEnteredBackground, now)
         if (lastEnteredBackground != null) {
-            val backgroundDuration = now - lastEnteredBackground
-            return backgroundDuration > 5.minutes
-        } else {
-            return true
+            val foregroundState = currentState.copy(lastEnteredBackground = null)
+            this.providerState = foregroundState
+            if (startsSession) {
+                recordSessionStart(UUID.randomUUID(), now)
+            } else {
+                storage?.writeState(fileName, foregroundState, manager?.get()?.debugLogger)
+            }
         }
+        if (foregroundSince == null) {
+            foregroundSince = now
+        }
+        return startsSession
+    }
+
+    /**
+     * Returns `true` if no more than 5 minutes have expired since the app was sent in the background
+     * */
+    private fun resumesAfterBackground(lastEnteredBackground: Instant?, now: Instant): Boolean {
+        if (lastEnteredBackground == null) {
+            return false
+        }
+        return now - lastEnteredBackground <= 5.minutes
     }
 
     private fun startNewSessionAndTruncateStorage(state: TrackingState, now: Instant, sessionID: UUID): TrackingState {
@@ -197,31 +241,33 @@ class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, Defaul
 
     private fun endLastSessionIfPresent(state: TrackingState, now: Instant): TrackingState {
         val lastSession = state.sessions.lastOrNull()
-            ?: // nothing to do
+        if (lastSession == null || lastSession.ended != null) {
             return state
+        }
 
-        var result = state.copy()
-        // mark the session as ended and calculate the duration
         this.manager?.get()?.debugLogger?.debug("Session tracking finalizing current session")
-
-        val durationMillis = (now - lastSession.firstStart).inWholeMilliseconds
-        result = result.copy(
-            sessions = result.sessions.dropLast(1) + lastSession.copy(ended = now, durationMillis = durationMillis),
+        return state.copy(
+            sessions = state.sessions.dropLast(1) + lastSession.copy(ended = now),
         )
-        return result
     }
 
-    private fun updateDistinctDays(state: TrackingState, now: Instant): TrackingState {
-        val result = state.copy()
-        val today = dayString(now)
-        // update distinct days (e.g. in case we've changed timezone or it's already tomorrow
-        return result.copy(
-            distinctDays = (result.distinctDays + today).distinctBy { it.lowercase() }
+    /**
+     * Adds the time spent in the foreground since [foregroundSince] to the running session.
+     */
+    private fun addForegroundTime(state: TrackingState, now: Instant): TrackingState {
+        val since = foregroundSince ?: return state
+        val lastSession = state.sessions.lastOrNull()
+        if (lastSession == null || lastSession.ended != null) {
+            return state
+        }
+        val foregroundMillis = (now - since).inWholeMilliseconds.coerceAtLeast(0)
+        return state.copy(
+            sessions = state.sessions.dropLast(1) + lastSession.copy(durationMillis = lastSession.durationMillis + foregroundMillis),
         )
     }
 
     private fun dayString(instant: Instant): String {
-        val calendar = GregorianCalendar()
+        val calendar = GregorianCalendar(utc)
         calendar.timeInMillis = instant.toEpochMilliseconds()
         val year = calendar.get(Calendar.YEAR).toString().padStart(4, '0')
         val month = (calendar.get(Calendar.MONTH) + 1).toString().padStart(2, '0')
@@ -233,7 +279,7 @@ class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, Defaul
         val match = dayStringPattern.matchEntire(value) ?: return null
         val (year, month, day) = match.destructured
         return try {
-            val calendar = GregorianCalendar()
+            val calendar = GregorianCalendar(utc)
             calendar.clear()
             calendar.set(year.toInt(), month.toInt() - 1, day.toInt())
             Instant.fromEpochMilliseconds(calendar.timeInMillis)
@@ -255,16 +301,17 @@ class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, Defaul
         )
     }
 
-    @Synchronized
     override fun onStop(owner: LifecycleOwner) {
         runProvider(this, manager?.get()?.debugLogger, Unit) { handleOnBackground() }
     }
 
-    fun handleOnBackground(now: Instant = Clock.System.now()) {
+    @Synchronized
+    fun handleOnBackground(now: Instant = clock.now()) {
         this.manager?.get()?.debugLogger?.debug("Session tracking is shutting down")
-        val currentState = this.providerState?.copy(
-            lastEnteredBackground = now
-        )
+        val currentState = this.providerState?.let {
+            addForegroundTime(it, now).copy(lastEnteredBackground = now)
+        }
+        foregroundSince = null
         if (currentState != null) {
             this.providerState = currentState
             storage?.writeState(fileName, currentState, manager?.get()?.debugLogger)
@@ -282,7 +329,7 @@ class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, Defaul
         val firstStart: Instant,
         @Serializable(with = DateSerializer::class)
         val ended: Instant?,
-        // The duration of the session covering the time when the user was actively interacting with the app (based on the app's lifecycle)
+        // The time the app spent in the foreground during the session, updated whenever the app enters the background
         val durationMillis: Long
     )
 
@@ -301,19 +348,28 @@ class SessionTrackingSignalProvider: TelemetryDeckSessionManagerProvider, Defaul
         return this.providerState?.sessions?.firstOrNull {it.ended == null}?.id
     }
 
-    @Synchronized
     override fun startNewSession(sessionID: UUID) {
-        startSession(sessionID, Clock.System.now())
+        synchronized(this) {
+            recordSessionStart(sessionID, clock.now())
+        }
+        announceSessionStart()
     }
 
-    private fun startSession(sessionID: UUID, now: Instant) {
+    private fun recordSessionStart(sessionID: UUID, now: Instant) {
         this.manager?.get()?.debugLogger?.debug("Starting a new session $sessionID")
         var currentState = this.providerState?.copy()
             ?: throw IllegalStateException("Session tracking is not running yet")
+        currentState = addForegroundTime(currentState, now)
+        if (foregroundSince != null) {
+            foregroundSince = now
+        }
         currentState = endLastSessionIfPresent(currentState, now)
         currentState = startNewSessionAndTruncateStorage(currentState, now, sessionID)
         storage?.writeState(fileName, currentState, manager?.get()?.debugLogger)
         this.providerState = currentState
+    }
+
+    private fun announceSessionStart() {
         if (manager?.get()?.configuration?.sendNewSessionBeganSignal == true) {
             manager?.get()?.processSignal(
                 Session.Started.signalName

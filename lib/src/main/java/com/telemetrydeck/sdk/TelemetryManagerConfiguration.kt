@@ -11,16 +11,15 @@ data class TelemetryManagerConfiguration(
     var telemetryAppID: UUID,
 
     /**
+     * The TelemetryDeck namespace of your organization.
+     */
+    var namespace: String,
+
+    /**
      * The domain to send signals to. Defaults to the default Telemetry API server.
      * (Don't change this unless you know exactly what you're doing)
      */
     var apiBaseURL: URL = URL("https://nom.telemetrydeck.com"),
-
-
-    /**
-     * The TelemetryDeck namespace of your organization.
-     */
-    var namespace: String? = null,
 
     /**
      * If `true`, sends a "newSessionBegan" Signal on each app foreground or cold launch
@@ -63,5 +62,25 @@ data class TelemetryManagerConfiguration(
      * */
     var salt: String? = null,
 ) {
-    constructor(telemetryAppID: String) : this(telemetryAppID = UUID.fromString(telemetryAppID))
+    constructor(telemetryAppID: String, namespace: String) : this(
+        telemetryAppID = UUID.fromString(telemetryAppID),
+        namespace = namespace
+    )
+
+    /**
+     * Throws [IllegalArgumentException] if [namespace] cannot be used with the ingest API.
+     */
+    internal fun validate() {
+        require(namespace.isNotBlank()) { "namespace must not be empty." }
+        require(IngestIdentifier.isValid(namespace)) {
+            "namespace may only contain letters A-Z and a-z, digits, '.', '_' and '-'."
+        }
+        require(namespace != RESERVED_NAMESPACE) {
+            "namespace \"$RESERVED_NAMESPACE\" is reserved by TelemetryDeck. Choose a different namespace."
+        }
+    }
+
+    private companion object {
+        const val RESERVED_NAMESPACE = "w"
+    }
 }

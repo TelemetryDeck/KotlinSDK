@@ -83,8 +83,6 @@ internal fun getDisplayMetrics(context: Context, logger: DebugLogger?): ScreenMe
     try {
         val metrics = context.resources.displayMetrics
         return ScreenMetrics(
-            width = metrics.widthPixels,
-            height = metrics.heightPixels,
             density = metrics.densityDpi
         )
     } catch (e: Exception) {

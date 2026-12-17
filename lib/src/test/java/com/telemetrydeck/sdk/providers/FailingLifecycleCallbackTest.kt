@@ -15,6 +15,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.util.UUID
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
@@ -47,6 +49,7 @@ class FailingLifecycleCallbackTest {
 
     private fun buildManager(): TelemetryDeck = TelemetryDeck.Builder()
         .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+        .namespace("test")
         .sendNewSessionBeganSignal(true)
         .signalCache(failingCache)
         .logger(recordingLogger)
@@ -71,7 +74,7 @@ class FailingLifecycleCallbackTest {
     @Test
     fun sessionApp_onStop_survives_failing_session_reset() {
         val processor = mockk<TelemetryDeckSignalProcessor>(relaxed = true)
-        every { processor.configuration } returns TelemetryManagerConfiguration(UUID.randomUUID())
+        every { processor.configuration } returns TelemetryManagerConfiguration(UUID.randomUUID(), "test")
         every { processor.debugLogger } returns recordingLogger
         every { processor.resetSession(any()) } answers { throw IllegalStateException("reset failed") }
         val sut = SessionAppProvider()
@@ -86,8 +89,10 @@ class FailingLifecycleCallbackTest {
     @Test
     fun sessionTracking_onStart_survives_failing_signal_cache() {
         val manager = buildManager()
-        val sut = SessionTrackingSignalProvider()
-        sut.register(null, manager)
+        val sut = manager.sessionManager as SessionTrackingSignalProvider
+        Assert.assertNotNull(manager.sessionID)
+        Assert.assertTrue(errors.any { it.contains("cache add failed") })
+        sut.handleOnBackground(Clock.System.now() - 10.minutes)
         errors.clear()
 
         sut.onStart(mockk(relaxed = true))
@@ -98,8 +103,7 @@ class FailingLifecycleCallbackTest {
     @Test
     fun sessionTracking_lifecycle_callbacks_survive_failure_in_provider_body() {
         val manager = buildManager()
-        val sut = SessionTrackingSignalProvider()
-        sut.register(null, manager)
+        val sut = manager.sessionManager as SessionTrackingSignalProvider
         manager.logger = throwingDebugLogger
         errors.clear()
 
@@ -126,14 +130,18 @@ class FailingLifecycleCallbackTest {
     }
 
     @Test
-    fun memorySession_onStart_survives_failing_signal_cache() {
-        val manager = buildManager()
-        val sut = MemorySessionProvider()
-        sut.register(null, manager)
-        errors.clear()
+    fun memorySession_registration_survives_failing_signal_cache() {
+        val manager = TelemetryDeck.Builder()
+            .appID("32CB6574-6732-4238-879F-582FEBEB6536")
+            .namespace("test")
+            .inMemoryOnly(true)
+            .sendNewSessionBeganSignal(true)
+            .signalCache(failingCache)
+            .logger(recordingLogger)
+            .build(RuntimeEnvironment.getApplication())
 
-        sut.onStart(mockk(relaxed = true))
-
-        assertLogged("MemorySessionProvider", "onStart", "cache add failed")
+        Assert.assertTrue(manager.sessionManager is MemorySessionProvider)
+        Assert.assertNotNull(manager.sessionID)
+        Assert.assertTrue(errors.any { it.contains("cache add failed") })
     }
 }

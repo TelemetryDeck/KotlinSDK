@@ -29,7 +29,7 @@ class EnvironmentParameterProvider : TelemetryDeckProvider {
     private val platform: String = "Android"
     private val os: String = "Android"
     private val sdkName: String = "KotlinSDK"
-    private val sdkVersion: String = "7.3.1"
+    private val sdkVersion: String = "7.4.0"
 
     override fun register(ctx: Context?, client: TelemetryDeckSignalProcessor) {
         appendContextSpecificParams(ctx, client.debugLogger)
@@ -115,8 +115,8 @@ class EnvironmentParameterProvider : TelemetryDeckProvider {
     override fun enrich(
         signalType: String,
         clientUser: String?,
-        additionalPayload: Map<String, String>
-    ): Map<String, String> {
+        additionalPayload: Map<String, Any>
+    ): Map<String, Any> {
         val signalPayload = additionalPayload.toMutableMap()
         for (item in metadata) {
             if (!signalPayload.containsKey(item.key)) {

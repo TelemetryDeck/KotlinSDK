@@ -1,9 +1,7 @@
 package com.telemetrydeck.sdk
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -55,15 +53,10 @@ data class Signal(
      */
     var floatValue: Double? = null
 ) {
-    constructor(appID: UUID, signalType: String, clientUser: String, additionalPayload: Map<String, String> = emptyMap()) : this(
+    constructor(appID: UUID, signalType: String, clientUser: String, additionalPayload: Map<String, Any> = emptyMap()) : this(
         appID = appID,
         type = signalType,
         clientUser = clientUser,
-        payload = JsonObject(additionalPayload.toJsonPrimitives())
+        payload = JsonObject(additionalPayload.toPayload(null))
     )
 }
-
-/**
- * Converts a map of string parameters into a map of [JsonPrimitive] values, suitable for building a [JsonObject] payload.
- */
-internal fun Map<String, String>.toJsonPrimitives(): Map<String, JsonElement> = mapValues { JsonPrimitive(it.value) }

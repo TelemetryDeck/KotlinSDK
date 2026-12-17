@@ -16,6 +16,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 
@@ -26,7 +27,7 @@ class SessionTrackingSignalProviderTest {
     @Test
     fun single_session_is_recorded() {
         val todayString = "2025-02-22"
-        val sut = createSut()
+        val sut = createSut(parseDateString("2025-02-22T11:00:00.000Z"))
 
 
         sut.handleOnForeground(parseDateString("2025-02-22T11:00:00.000Z"))
@@ -44,7 +45,7 @@ class SessionTrackingSignalProviderTest {
         val session = state.sessions.first()
         // since we haven't started a new session, as per the session should still be considered ongoing
         assertNull(session.ended)
-        assertEquals(0L, session.durationMillis)
+        assertEquals(240000L, session.durationMillis)
         assertEquals(1, state.sessions.size)
     }
 
@@ -52,7 +53,7 @@ class SessionTrackingSignalProviderTest {
     @Test
     fun resuming_session_from_memory_within_5_minutes_resumes_session() {
         val todayString = "2025-02-22"
-        val sut = createSut()
+        val sut = createSut(parseDateString("2025-02-22T11:00:00.000Z"))
 
 
         sut.handleOnForeground(parseDateString("2025-02-22T11:00:00.000Z"))
@@ -70,7 +71,7 @@ class SessionTrackingSignalProviderTest {
 
         val session = state.sessions.first()
         assertNull(session.ended)
-        assertEquals(0L, session.durationMillis)
+        assertEquals(3600000L, session.durationMillis)
         assertEquals(1, state.sessions.size)
     }
 
@@ -78,7 +79,7 @@ class SessionTrackingSignalProviderTest {
     @Test
     fun resuming_session_from_memory_beyond_5_minutes_starts_session() {
         val todayString = "2025-02-22"
-        val sut = createSut()
+        val sut = createSut(parseDateString("2025-02-22T11:00:00.000Z"))
 
 
         sut.handleOnForeground(parseDateString("2025-02-22T11:00:00.000Z"))
@@ -97,7 +98,7 @@ class SessionTrackingSignalProviderTest {
         val session = state.sessions.first()
         assertNotNull(session.ended)
         assertEquals("2025-02-22T12:05:01.000Z", formatTimeStamp(session.ended!!)) // session end time matches start time of next session
-        assertEquals(3901000L, session.durationMillis)
+        assertEquals(3600000L, session.durationMillis)
         assertEquals(2, state.sessions.size)
         val secondSession = state.sessions[1]
         assertNotEquals(session.id, secondSession.id)
@@ -108,7 +109,7 @@ class SessionTrackingSignalProviderTest {
     fun resuming_session_from_disk_within_5_minutes_resumes_session() {
         val todayString = "2025-02-22"
         val now = parseDateString("2025-02-22T11:04:00.000Z")
-        val sut = createSut(stateFromJson("""
+        val sut = createSut(now, stateFromJson("""
             {
               "sessions": [
                 {
@@ -143,7 +144,7 @@ class SessionTrackingSignalProviderTest {
     fun resuming_session_from_disk_within_5_minutes_starts_new_session() {
         val todayString = "2025-02-22"
         val now = parseDateString("2025-02-22T12:05:01.000Z")
-        val sut = createSut(stateFromJson("""
+        val sut = createSut(now, stateFromJson("""
             {
               "sessions": [
                 {
@@ -163,7 +164,7 @@ class SessionTrackingSignalProviderTest {
 
         val state = readState()
         assertNotNull(state)
-        assertNotNull(state!!.lastEnteredBackground)
+        assertNull(state!!.lastEnteredBackground)
         assertEquals(1, state.distinctDays.size)
         assert(state.distinctDays.contains(todayString))
         assertEquals(2, state.sessions.size)
@@ -171,7 +172,7 @@ class SessionTrackingSignalProviderTest {
 
         val session = state.sessions.first()
         assertNotNull(session.ended)
-        assertEquals("2025-02-22T12:05:01.000Z", formatTimeStamp(session.ended!!)) // session end time matches start time of next session
+        assertEquals("2025-02-22T11:05:01.000Z", formatTimeStamp(session.ended!!)) // a session that has already ended keeps its stored end time
         assertEquals(3901000L, session.durationMillis)
         assertEquals(2, state.sessions.size)
     }
@@ -179,7 +180,7 @@ class SessionTrackingSignalProviderTest {
     @UiThreadTest
     @Test
     fun enrich_signals_with_resumed_unfinished_session() {
-        val sut = createSut()
+        val sut = createSut(parseDateString("2025-02-22T11:00:00.000Z"))
 
 
         sut.handleOnForeground(parseDateString("2025-02-22T11:00:00.000Z"))
@@ -190,15 +191,15 @@ class SessionTrackingSignalProviderTest {
         val attributes = sut.enrich("signal1", "clientUser", mapOf("param1" to "value1"))
         assertEquals("2025-02-22", attributes[Acquisition.FirstSessionDate.paramName])
         assertNull(attributes[Retention.AverageSessionSeconds.paramName])
-        assertEquals("1", attributes[Retention.DistinctDaysUsed.paramName])
-        assertEquals("1", attributes[Retention.TotalSessionsCount.paramName])
+        assertEquals(1, attributes[Retention.DistinctDaysUsed.paramName])
+        assertEquals(1L, attributes[Retention.TotalSessionsCount.paramName])
         assertNull(attributes[Retention.PreviousSessionSeconds.paramName])
     }
 
     @UiThreadTest
     @Test
     fun enrich_signals_with_second_session_in_progress() {
-        val sut = createSut()
+        val sut = createSut(parseDateString("2025-02-22T11:00:00.000Z"))
 
 
         sut.handleOnForeground(parseDateString("2025-02-22T11:00:00.000Z"))
@@ -208,16 +209,16 @@ class SessionTrackingSignalProviderTest {
 
         val attributes = sut.enrich("signal1", "clientUser", mapOf("param1" to "value1"))
         assertEquals("2025-02-22", attributes[Acquisition.FirstSessionDate.paramName])
-        assertEquals("3901", attributes[Retention.AverageSessionSeconds.paramName])
-        assertEquals("1", attributes[Retention.DistinctDaysUsed.paramName])
-        assertEquals("2", attributes[Retention.TotalSessionsCount.paramName])
-        assertEquals("3901.000", attributes[Retention.PreviousSessionSeconds.paramName])
+        assertEquals(3600, attributes[Retention.AverageSessionSeconds.paramName])
+        assertEquals(1, attributes[Retention.DistinctDaysUsed.paramName])
+        assertEquals(2L, attributes[Retention.TotalSessionsCount.paramName])
+        assertEquals(3600L, attributes[Retention.PreviousSessionSeconds.paramName])
     }
 
     @UiThreadTest
     @Test
     fun enrich_signals_with_second_session_in_progress_multiple_days() {
-        val sut = createSut()
+        val sut = createSut(parseDateString("2025-02-22T11:00:00.000Z"))
 
 
         sut.handleOnForeground(parseDateString("2025-02-22T11:00:00.000Z"))
@@ -227,40 +228,40 @@ class SessionTrackingSignalProviderTest {
 
         val attributes = sut.enrich("signal1", "clientUser", mapOf("param1" to "value1"))
         assertEquals("2025-02-22", attributes[Acquisition.FirstSessionDate.paramName])
-        assertEquals("50400", attributes[Retention.AverageSessionSeconds.paramName])
-        assertEquals("2", attributes[Retention.DistinctDaysUsed.paramName])
-        assertEquals("2", attributes[Retention.TotalSessionsCount.paramName])
-        assertEquals("50400.000", attributes[Retention.PreviousSessionSeconds.paramName])
+        assertEquals(3600, attributes[Retention.AverageSessionSeconds.paramName])
+        assertEquals(2, attributes[Retention.DistinctDaysUsed.paramName])
+        assertEquals(2L, attributes[Retention.TotalSessionsCount.paramName])
+        assertEquals(3600L, attributes[Retention.PreviousSessionSeconds.paramName])
     }
 
     @UiThreadTest
     @Test
     fun enrich_signals_from_multiple_sessions() {
-        val sut = createSut()
+        val sut = createSut(parseDateString("2025-02-22T11:00:00.000Z"))
 
 
         sut.handleOnForeground(parseDateString("2025-02-22T11:00:00.000Z"))
 
         sut.handleOnBackground(parseDateString("2025-02-22T12:00:00.000Z"))
-        sut.handleOnForeground(parseDateString("2025-02-23T01:00:00.000Z")) // 50400
+        sut.handleOnForeground(parseDateString("2025-02-23T01:00:00.000Z")) // 3600
 
         sut.handleOnBackground(parseDateString("2025-02-23T01:00:10.000Z"))
-        sut.handleOnForeground(parseDateString("2025-02-23T02:00:00.000Z")) // 3600
+        sut.handleOnForeground(parseDateString("2025-02-23T02:00:00.000Z")) // 10
 
 
         val attributes = sut.enrich("signal1", "clientUser", mapOf("param1" to "value1"))
         assertEquals("2025-02-22", attributes[Acquisition.FirstSessionDate.paramName])
-        assertEquals("27000", attributes[Retention.AverageSessionSeconds.paramName])
-        assertEquals("2", attributes[Retention.DistinctDaysUsed.paramName])
-        assertEquals("3", attributes[Retention.TotalSessionsCount.paramName])
-        assertEquals("3600.000", attributes[Retention.PreviousSessionSeconds.paramName])
+        assertEquals(1805, attributes[Retention.AverageSessionSeconds.paramName])
+        assertEquals(2, attributes[Retention.DistinctDaysUsed.paramName])
+        assertEquals(3L, attributes[Retention.TotalSessionsCount.paramName])
+        assertEquals(10L, attributes[Retention.PreviousSessionSeconds.paramName])
     }
 
     @UiThreadTest
     @Test
     fun resuming_session_from_disk_creates_session_id_from_earlier_sdk_versions() {
         val now = parseDateString("2025-02-22T11:04:00.000Z")
-        val sut = createSut(stateFromJson("""
+        val sut = createSut(now, stateFromJson("""
             {
               "sessions": [
                 {
@@ -288,7 +289,7 @@ class SessionTrackingSignalProviderTest {
     @Test
     fun distinct_days_used_last_month_uses_30_day_window() {
         val now = parseDateString("2025-03-15T00:00:00.000Z")
-        val sut = createSut(stateFromJson("""
+        val sut = createSut(now, stateFromJson("""
             {
               "sessions": [
                 {
@@ -311,13 +312,13 @@ class SessionTrackingSignalProviderTest {
         sut.handleOnForeground(now)
 
         val attributes = sut.enrichInternal("signal1", "clientUser", mapOf(), now)
-        assertEquals("6", attributes[Retention.DistinctDaysUsed.paramName])
-        assertEquals("3", attributes[Retention.DistinctDaysUsedLastMonth.paramName])
+        assertEquals(6, attributes[Retention.DistinctDaysUsed.paramName])
+        assertEquals(3, attributes[Retention.DistinctDaysUsedLastMonth.paramName])
     }
 
 
     // Helpers
-    private fun createSut(state: SessionTrackingSignalProvider.TrackingState? = null): SessionTrackingSignalProvider {
+    private fun createSut(launchedAt: Instant, state: SessionTrackingSignalProvider.TrackingState? = null): SessionTrackingSignalProvider {
         val appContext = ApplicationProvider.getApplicationContext<Application>()
         val file = File(appContext.filesDir, "telemetrydeckstracking")
         if (file.exists()) {
@@ -326,8 +327,10 @@ class SessionTrackingSignalProviderTest {
         if (state != null) {
             prepareSutState(state)
         }
-        val sut = SessionTrackingSignalProvider()
-        sut.register(appContext, TelemetryDeck(configuration = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536"), providers = emptyList()))
+        val sut = SessionTrackingSignalProvider(object : Clock {
+            override fun now(): Instant = launchedAt
+        })
+        sut.register(appContext, TelemetryDeck(configuration = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536", "test"), providers = emptyList()))
         return sut
     }
 

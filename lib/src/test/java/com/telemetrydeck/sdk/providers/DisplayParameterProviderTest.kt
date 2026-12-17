@@ -23,7 +23,7 @@ class DisplayParameterProviderTest {
     private fun createSut(now: () -> Long = System::currentTimeMillis, testMode: Boolean = false): DisplayParameterProvider {
         val context = RuntimeEnvironment.getApplication()
         val sut = DisplayParameterProvider(now)
-        val configuration = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536").apply { this.testMode = testMode }
+        val configuration = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536", "test").apply { this.testMode = testMode }
         sut.register(context, TelemetryDeck(configuration = configuration, providers = emptyList()))
         return sut
     }
@@ -134,7 +134,7 @@ class DisplayParameterProviderTest {
     fun callerProvidedStringParamWinsOverTypedParam() {
         val context = RuntimeEnvironment.getApplication()
         val sut = DisplayParameterProvider()
-        val configuration = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536")
+        val configuration = TelemetryManagerConfiguration("32CB6574-6732-4238-879F-582FEBEB6536", "test")
         val manager = TelemetryDeck(configuration = configuration, providers = listOf(sut))
         manager.cache = MemorySignalCache()
         sut.register(context, manager)
