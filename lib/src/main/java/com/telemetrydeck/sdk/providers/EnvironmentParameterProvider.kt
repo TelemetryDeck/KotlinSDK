@@ -3,7 +3,6 @@ package com.telemetrydeck.sdk.providers
 import android.content.Context
 import android.icu.util.VersionInfo
 import android.os.Build
-import com.telemetrydeck.sdk.BuildConfig
 import com.telemetrydeck.sdk.DebugLogger
 import com.telemetrydeck.sdk.ManifestMetadataReader
 import com.telemetrydeck.sdk.TelemetryDeckProvider
@@ -29,21 +28,23 @@ class EnvironmentParameterProvider : TelemetryDeckProvider {
     private val platform: String = "Android"
     private val os: String = "Android"
     private val sdkName: String = "KotlinSDK"
-    private val sdkVersion: String = "7.4.0"
+    private val sdkVersion: String = "7.4.1"
 
     override fun register(ctx: Context?, client: TelemetryDeckSignalProcessor) {
         appendContextSpecificParams(ctx, client.debugLogger)
         appendVersionMetadata(client.debugLogger)
         appendBrandAndMakeMetadata()
-        appendSDKMetadata()
+        appendSDKMetadata(ctx)
         this.enabled = true
     }
 
-    private fun appendSDKMetadata() {
+    private fun appendSDKMetadata(ctx: Context?) {
         metadata[SDK.Name.paramName] = sdkName
         metadata[SDK.Version.paramName] = sdkVersion
         metadata[SDK.NameAndVersion.paramName] = "$sdkName $sdkVersion"
-        metadata[SDK.BuildType.paramName] = BuildConfig.BUILD_TYPE
+        if (ctx != null) {
+            metadata[SDK.BuildType.paramName] = if (ManifestMetadataReader.isDebuggable(ctx)) "debug" else "release"
+        }
     }
 
     private fun appendBrandAndMakeMetadata() {

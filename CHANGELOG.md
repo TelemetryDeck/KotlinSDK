@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.4.1
+
+- `TelemetryDeck.stop()` no longer blocks the calling thread while a batch is in flight.
+
+- Fix `TelemetryDeck.SDK.buildType` - will now reports if the consuming app was built in `debug` or `release` mode.
+
 ## 7.4.0
 
 ### Before You Upgrade

@@ -40,6 +40,13 @@ internal class ManifestMetadataReader {
             return getPackageInfo(context)?.let { PackageInfoCompat.getLongVersionCode(it) }
         }
 
+        /**
+         * Whether the host application was built as debuggable.
+         */
+        fun isDebuggable(context: Context): Boolean {
+            return 0 != (context.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_DEBUGGABLE
+        }
+
         private fun getPackageInfo(context: Context): PackageInfo? {
             return try {
                 context.packageManager.getPackageInfo(context.packageName, 0)
@@ -94,8 +101,7 @@ internal class ManifestMetadataReader {
             if (bundle.containsKey(TelemetryDeckManifestSettings.TestMode.key)) {
                 config.testMode = bundle.getBoolean(TelemetryDeckManifestSettings.TestMode.key)
             } else {
-                config.testMode =
-                    0 != (context.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_DEBUGGABLE
+                config.testMode = isDebuggable(context)
             }
 
             val defaultUser = bundle.getString(TelemetryDeckManifestSettings.DefaultUser.key)

@@ -1,6 +1,7 @@
 package com.telemetrydeck.sdk
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -9,9 +10,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.lang.ref.WeakReference
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 
@@ -93,29 +93,22 @@ internal class TelemetryBroadcastTimer(
      * Stops broadcasting giving in flight requests a chance to complete.
      *
      */
-    fun stop() {
+    fun stop(): Job {
         val pending = synchronized(transmissionLock) {
             isStopped = true
             transmission
         }
         job?.cancel()
         job = null
-        pending?.let { awaitCompletion(it.request) }
-        synchronized(transmissionLock) {
-            val unsettled = transmission ?: return
-            transmission = null
-            logger?.error("Batch still in flight after $stopTimeout ms, dropped ${unsettled.signals.count()} signals")
-            unsettled.request.cancel()
-        }
-    }
-
-    private fun awaitCompletion(request: Job) {
-        val completed = CountDownLatch(1)
-        request.invokeOnCompletion { completed.countDown() }
-        try {
-            completed.await(stopTimeout, TimeUnit.MILLISECONDS)
-        } catch (e: InterruptedException) {
-            Thread.currentThread().interrupt()
+        pending ?: return CompletableDeferred(Unit)
+        return scope.launch {
+            withTimeoutOrNull(stopTimeout) { pending.request.join() }
+            synchronized(transmissionLock) {
+                if (transmission !== pending) return@launch
+                transmission = null
+                logger?.error("Batch still in flight after $stopTimeout ms, dropped ${pending.signals.count()} signals")
+                pending.request.cancel()
+            }
         }
     }
 

@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.newFixedThreadPoolContext
@@ -395,16 +396,108 @@ class PersistentSignalCacheTest {
         val cacheDir = folder.newFolder()
         val cacheFile = File(cacheDir, "telemetrydeck.json")
         val logger = mockk<DebugLogger>(relaxed = true)
-        val sut = PersistentSignalCache(cacheDir, logger, ioDispatcher = StandardTestDispatcher())
+        val io = StandardTestDispatcher()
+        val sut = PersistentSignalCache(cacheDir, logger, ioDispatcher = io)
         sut.add(makeSignal("type1"))
 
         sut.stop()
+        io.scheduler.advanceUntilIdle()
         sut.add(makeSignal("type2"))
         sut.addAll(listOf(makeSignal("type3")))
 
         Assert.assertEquals(1, sut.count())
         Assert.assertEquals(listOf("type1"), Json.decodeFromString<List<Signal>>(cacheFile.readText()).map { it.type })
         verify(exactly = 2) { logger.error(match { it.contains("stopped") }) }
+    }
+
+    private fun typesOnDisk(cacheFile: File) = Json.decodeFromString<List<Signal>>(cacheFile.readText()).map { it.type }
+
+    @Test
+    fun stop_returns_before_writing_a_large_cache() {
+        val cacheDir = folder.newFolder()
+        val cacheFile = File(cacheDir, "telemetrydeck.json")
+        val io = StandardTestDispatcher()
+        val sut = PersistentSignalCache(cacheDir, null, ioDispatcher = io)
+        sut.addAll((1..10_000).map { makeSignal("type$it") })
+
+        val written = sut.stop()
+
+        Assert.assertTrue(written.isActive)
+        Assert.assertFalse(cacheFile.exists())
+        io.scheduler.advanceUntilIdle()
+        Assert.assertTrue(written.isCompleted)
+        Assert.assertEquals(0L, io.scheduler.currentTime)
+        Assert.assertEquals(10_000, typesOnDisk(cacheFile).count())
+    }
+
+    @Test
+    fun stop_writes_signals_at_once_and_again_with_those_re_enqueued_before_the_delivery_completes() {
+        val cacheDir = folder.newFolder()
+        val cacheFile = File(cacheDir, "telemetrydeck.json")
+        val io = StandardTestDispatcher()
+        val sut = PersistentSignalCache(cacheDir, null, ioDispatcher = io)
+        sut.addAll(listOf(makeSignal("type1"), makeSignal("type2")))
+        val batchInFlight = sut.empty()
+        sut.add(makeSignal("type3"))
+        val delivery = Job()
+
+        val written = sut.stop(delivery)
+        io.scheduler.advanceUntilIdle()
+
+        Assert.assertTrue(written.isActive)
+        Assert.assertEquals(listOf("type3"), typesOnDisk(cacheFile))
+
+        sut.addAll(batchInFlight)
+        delivery.complete()
+        io.scheduler.advanceUntilIdle()
+        sut.add(makeSignal("type4"))
+
+        Assert.assertTrue(written.isCompleted)
+        Assert.assertEquals(listOf("type3", "type1", "type2"), typesOnDisk(cacheFile))
+        Assert.assertEquals(3, sut.count())
+    }
+
+    @Test
+    fun cache_created_while_a_stopped_cache_is_written_restores_its_signals_once_written() {
+        val cacheDir = folder.newFolder()
+        val cacheFile = File(cacheDir, "telemetrydeck.json")
+        val io = StandardTestDispatcher()
+        val stopped = PersistentSignalCache(cacheDir, null, ioDispatcher = io)
+        stopped.addAll(listOf(makeSignal("type1"), makeSignal("type2")))
+        val batchInFlight = stopped.empty()
+        stopped.add(makeSignal("type3"))
+        val delivery = Job()
+        stopped.stop(delivery)
+
+        val restarted = PersistentSignalCache(cacheDir, null, ioDispatcher = StandardTestDispatcher(io.scheduler))
+        restarted.add(makeSignal("type4"))
+        io.scheduler.advanceUntilIdle()
+        Assert.assertEquals(1, restarted.count())
+
+        stopped.addAll(batchInFlight)
+        delivery.complete()
+        io.scheduler.advanceUntilIdle()
+
+        Assert.assertEquals(listOf("type3", "type1", "type2", "type4"), typesOnDisk(cacheFile))
+        Assert.assertEquals(listOf("type3", "type1", "type2", "type4"), restarted.empty().map { it.type })
+    }
+
+    @Test
+    fun cache_created_while_a_stopped_cache_is_written_does_not_restore_a_delivered_batch() {
+        val cacheDir = folder.newFolder()
+        val io = StandardTestDispatcher()
+        val stopped = PersistentSignalCache(cacheDir, null, ioDispatcher = io)
+        stopped.addAll(listOf(makeSignal("type1"), makeSignal("type2")))
+        stopped.empty()
+        stopped.add(makeSignal("type3"))
+        val delivery = Job()
+        stopped.stop(delivery)
+
+        val restarted = PersistentSignalCache(cacheDir, null, ioDispatcher = StandardTestDispatcher(io.scheduler))
+        delivery.complete()
+        io.scheduler.advanceUntilIdle()
+
+        Assert.assertEquals(listOf("type3"), restarted.empty().map { it.type })
     }
 
     @Test
