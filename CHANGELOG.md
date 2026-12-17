@@ -8,7 +8,7 @@
 
 ### What's new 
 
-This version adds support  for hear beats: 
+This version adds support  for heart beats: 
 
 ```kotlin
 TelemetryDeck.startHeartbeatEvents(HeartbeatFrequency.MINUTE)
@@ -79,6 +79,9 @@ The session is now started or resumed when `TelemetryDeck.start()` runs instead 
 
 - Custom `TelemetryDeckSessionManagerProvider` implementations must start or resume a session in `register()`.
 
+### Bug Fixes
+
+- Fix unsent events may be lost when `TelemetryDeck.start()` is called right after `TelemetryDeck.stop()`. `stop()` now writes all unsent events to the cache before returning, and the cache file is replaced atomically so it can no longer be read half-written.
 
 ## 7.3.1
 

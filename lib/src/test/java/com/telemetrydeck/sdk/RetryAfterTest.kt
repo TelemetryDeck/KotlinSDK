@@ -132,9 +132,10 @@ class RetryAfterTest {
     }
 
     @Test
-    fun cancelledFlushPropagatesCancellationAndKeepsBatch() = runTest {
+    fun cancelledFlushPropagatesCancellationAndSendsBatchOnce() = runTest {
         val requestReceived = CountDownLatch(1)
-        server.hold = CountDownLatch(1)
+        val hold = CountDownLatch(1)
+        server.hold = hold
         server.onRequest = { requestReceived.countDown() }
         val manager = buildManager()
 
@@ -142,9 +143,12 @@ class RetryAfterTest {
         runCurrent()
         Assert.assertTrue(requestReceived.await(5, TimeUnit.SECONDS))
         job.cancelAndJoin()
+        hold.countDown()
+        manager.flush()
 
         Assert.assertTrue(job.isCancelled)
-        Assert.assertEquals(1, manager.cachedCount())
+        Assert.assertEquals(0, manager.cachedCount())
+        Assert.assertEquals(1, server.requestCount.get())
         Assert.assertEquals(0, manager.broadcastTimer?.currentBackoffFailures())
     }
 

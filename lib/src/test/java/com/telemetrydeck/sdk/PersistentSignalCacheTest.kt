@@ -1,6 +1,8 @@
 package com.telemetrydeck.sdk
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
+import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -369,5 +371,53 @@ class PersistentSignalCacheTest {
         val payload = sut.empty().single().payload
         Assert.assertEquals(JsonPrimitive("Android"), payload["TelemetryDeck.Device.platform"])
         Assert.assertEquals(JsonPrimitive("3"), payload["count"])
+    }
+
+    @Test
+    fun save_replaces_cache_file_instead_of_rewriting_it() = runTest(UnconfinedTestDispatcher()) {
+        val cacheDir = folder.newFolder()
+        val cacheFile = File(cacheDir, "telemetrydeck.json")
+        val previous = (1..3).map { makeSignal("type$it") }
+        cacheFile.writeText(Json.encodeToString(previous))
+
+        cacheFile.inputStream().use { reader ->
+            val sut = PersistentSignalCache(cacheDir, null, ioDispatcher = UnconfinedTestDispatcher())
+            sut.add(makeSignal("type4"))
+
+            val seenByReader = Json.decodeFromString<List<Signal>>(reader.readBytes().decodeToString())
+            Assert.assertEquals(listOf("type1", "type2", "type3"), seenByReader.map { it.type })
+        }
+        Assert.assertEquals(4, Json.decodeFromString<List<Signal>>(cacheFile.readText()).count())
+    }
+
+    @Test
+    fun stopped_cache_rejects_new_signals_and_logs_an_error() {
+        val cacheDir = folder.newFolder()
+        val cacheFile = File(cacheDir, "telemetrydeck.json")
+        val logger = mockk<DebugLogger>(relaxed = true)
+        val sut = PersistentSignalCache(cacheDir, logger, ioDispatcher = StandardTestDispatcher())
+        sut.add(makeSignal("type1"))
+
+        sut.stop()
+        sut.add(makeSignal("type2"))
+        sut.addAll(listOf(makeSignal("type3")))
+
+        Assert.assertEquals(1, sut.count())
+        Assert.assertEquals(listOf("type1"), Json.decodeFromString<List<Signal>>(cacheFile.readText()).map { it.type })
+        verify(exactly = 2) { logger.error(match { it.contains("stopped") }) }
+    }
+
+    @Test
+    fun leftover_temp_files_are_removed_on_start() {
+        val cacheDir = folder.newFolder()
+        val leftover = File(cacheDir, "telemetrydeck.json123.tmp")
+        leftover.writeText("[")
+        val unrelated = File(cacheDir, "other.tmp")
+        unrelated.writeText("x")
+
+        PersistentSignalCache(cacheDir, null, ioDispatcher = StandardTestDispatcher())
+
+        Assert.assertFalse(leftover.exists())
+        Assert.assertTrue(unrelated.exists())
     }
 }

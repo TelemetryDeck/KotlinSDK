@@ -584,19 +584,21 @@ class TelemetryDeck(
 
         /**
          * Shuts down the current instance of [TelemetryDeck].
+         *
          */
         fun stop() {
-            val manager = getInstance()
-                ?: // nothing to do
-                return
-            manager.broadcastTimer?.stop()
-            for (provider in manager.providers) {
-                manager.runProvider(provider, Unit) { provider.stop() }
-            }
-            manager.runProvider(manager.identityProvider, Unit) { manager.identityProvider.stop() }
-            manager.sessionManager?.let { session -> manager.runProvider(session, Unit) { session.stop() } }
             synchronized(this) {
+                val manager = instance
+                    ?: // nothing to do
+                    return
                 instance = null
+                manager.broadcastTimer?.stop()
+                for (provider in manager.providers) {
+                    manager.runProvider(provider, Unit) { provider.stop() }
+                }
+                manager.runProvider(manager.identityProvider, Unit) { manager.identityProvider.stop() }
+                manager.sessionManager?.let { session -> manager.runProvider(session, Unit) { session.stop() } }
+                (manager.cache as? PersistentSignalCache)?.stop()
             }
         }
 
